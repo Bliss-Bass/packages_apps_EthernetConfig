@@ -43,12 +43,22 @@ class EthernetManagerWrapper(private val context: Context) {
             try {
                 // Try to find the method directly, fallback to declared method if hidden
                 val getConfigMethod = try {
-                    manager.javaClass.getMethod("getConfiguration")
+                    manager.javaClass.getMethod("getConfiguration", String::class.java)
                 } catch (e: NoSuchMethodException) {
-                    manager.javaClass.getDeclaredMethod("getConfiguration")
+                    try {
+                        manager.javaClass.getMethod("getConfiguration")
+                    } catch (e2: NoSuchMethodException) {
+                        manager.javaClass.getDeclaredMethod("getConfiguration")
+                    }
                 }
                 getConfigMethod.isAccessible = true
-                val ipConfiguration = getConfigMethod.invoke(manager)
+                // Note: Some versions expect the interface name as a parameter
+                val ipConfiguration = if (getConfigMethod.parameterCount == 1) {
+                    getConfigMethod.invoke(manager, "eth0")
+                } else {
+                    getConfigMethod.invoke(manager)
+                }
+                
                 if (ipConfiguration != null) {
                     return parseIpConfiguration(ipConfiguration)
                 }
@@ -138,7 +148,7 @@ class EthernetManagerWrapper(private val context: Context) {
                 // Parse gateway
                 val routeOutput = try { execRoot("ip route show default dev $iface") } catch (_: Exception) { "" }
                 val gwRegex = Regex("""default via (\d+\.\d+\.\d+\.\d+)""")
-                val gateway = gwRegex.find(routeOutput)?.groupValues?.get(1) ?: ""
+                val gateway = routeOutput.let { gwRegex.find(it)?.groupValues?.get(1) } ?: ""
 
                 NetworkConfiguration(
                     mode = ConfigMode.STATIC,
@@ -160,7 +170,8 @@ class EthernetManagerWrapper(private val context: Context) {
      * Apply static IP configuration to the Ethernet interface (default interface).
      */
     fun setConfiguration(config: NetworkConfiguration): Result<Unit> {
-        return setConfiguration(config, config.interfaceName)
+        val iface = config.interfaceName.takeIf { it.isNotEmpty() } ?: "eth0"
+        return setConfiguration(config, iface)
     }
 
     /**
@@ -311,7 +322,7 @@ class EthernetManagerWrapper(private val context: Context) {
                     !iface.isLoopback && !iface.isVirtual &&
                     (name.startsWith("eth") || name.startsWith("en") || name.startsWith("usb"))
                 }
-                ?.map { it.name }
+                ?.map { iface -> iface.name }
                 ?: emptyList()
         } catch (e: Exception) {
             Log.w(TAG, "Failed to enumerate network interfaces", e)
@@ -369,14 +380,20 @@ class EthernetManagerWrapper(private val context: Context) {
 
             // Fallback: setConfiguration(String, IpConfiguration)
             try {
-                val setConfigMethod = manager.javaClass.getMethod(
-                    "setConfiguration", String::class.java, ipConfiguration.javaClass
-                )
+                val setConfigMethod = try {
+                    manager.javaClass.getMethod("setConfiguration", String::class.java, ipConfiguration.javaClass)
+                } catch (e: NoSuchMethodException) {
+                    manager.javaClass.getDeclaredMethod("setConfiguration", String::class.java, ipConfiguration.javaClass)
+                }
+                setConfigMethod.isAccessible = true
                 setConfigMethod.invoke(manager, interfaceName, ipConfiguration)
-            } catch (_: NoSuchMethodException) {
-                val setConfigMethod = manager.javaClass.getMethod(
-                    "setConfiguration", ipConfiguration.javaClass
-                )
+            } catch (e: NoSuchMethodException) {
+                val setConfigMethod = try {
+                    manager.javaClass.getMethod("setConfiguration", ipConfiguration.javaClass)
+                } catch (e: NoSuchMethodException) {
+                    manager.javaClass.getDeclaredMethod("setConfiguration", ipConfiguration.javaClass)
+                }
+                setConfigMethod.isAccessible = true
                 setConfigMethod.invoke(manager, ipConfiguration)
             }
             Result.success(Unit)
@@ -434,14 +451,20 @@ class EthernetManagerWrapper(private val context: Context) {
 
             // Fallback
             try {
-                val setConfigMethod = manager.javaClass.getMethod(
-                    "setConfiguration", String::class.java, ipConfiguration.javaClass
-                )
+                val setConfigMethod = try {
+                    manager.javaClass.getMethod("setConfiguration", String::class.java, ipConfiguration.javaClass)
+                } catch (e: NoSuchMethodException) {
+                    manager.javaClass.getDeclaredMethod("setConfiguration", String::class.java, ipConfiguration.javaClass)
+                }
+                setConfigMethod.isAccessible = true
                 setConfigMethod.invoke(manager, interfaceName, ipConfiguration)
-            } catch (_: NoSuchMethodException) {
-                val setConfigMethod = manager.javaClass.getMethod(
-                    "setConfiguration", ipConfiguration.javaClass
-                )
+            } catch (e: NoSuchMethodException) {
+                val setConfigMethod = try {
+                    manager.javaClass.getMethod("setConfiguration", ipConfiguration.javaClass)
+                } catch (e: NoSuchMethodException) {
+                    manager.javaClass.getDeclaredMethod("setConfiguration", ipConfiguration.javaClass)
+                }
+                setConfigMethod.isAccessible = true
                 setConfigMethod.invoke(manager, ipConfiguration)
             }
             Result.success(Unit)
