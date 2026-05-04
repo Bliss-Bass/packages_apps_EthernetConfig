@@ -38,7 +38,7 @@ class NetworkConfigValidatorTest {
         fun `empty string returns Invalid`() {
             val result = NetworkConfigValidator.validateIpAddress("")
             assertTrue(result is ValidationResult.Invalid)
-            assertEquals("Please enter a valid IPv4 address", (result as ValidationResult.Invalid).errorMessage)
+            assertEquals("请输入有效的 IPv4 地址", (result as ValidationResult.Invalid).errorMessage)
         }
 
         @Test
@@ -121,14 +121,14 @@ class NetworkConfigValidatorTest {
         fun `invalid DNS returns Invalid with DNS-specific message`() {
             val result = NetworkConfigValidator.validateDnsServer("invalid")
             assertTrue(result is ValidationResult.Invalid)
-            assertEquals("Please enter a valid DNS server address", (result as ValidationResult.Invalid).errorMessage)
+            assertEquals("请输入有效的 DNS 服务器地址", (result as ValidationResult.Invalid).errorMessage)
         }
 
         @Test
         fun `empty DNS returns Invalid`() {
             val result = NetworkConfigValidator.validateDnsServer("")
             assertTrue(result is ValidationResult.Invalid)
-            assertEquals("Please enter a valid DNS server address", (result as ValidationResult.Invalid).errorMessage)
+            assertEquals("请输入有效的 DNS 服务器地址", (result as ValidationResult.Invalid).errorMessage)
         }
 
         @Test

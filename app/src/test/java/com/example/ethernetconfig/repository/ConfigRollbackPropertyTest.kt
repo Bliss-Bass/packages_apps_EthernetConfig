@@ -22,30 +22,30 @@ import io.mockk.Runs
 import io.mockk.verify
 
 /**
- * Feature: android-ethernet-config, Property 7: Configuration Failure Rollback
+ * Feature: android-ethernet-config, Property 7: 配置失败回滚
  *
  * Validates: Requirements 4.5
  *
- * For any initial valid configuration and any new configuration, when applying the new configuration fails,
- * the system's current active configuration should be exactly the same as the initial configuration before applying.
+ * 对任意初始有效配置和任意新配置，当新配置应用失败时，
+ * 系统当前生效的配置应与应用前的初始配置完全一致。
  */
 class ConfigRollbackPropertyTest : FunSpec({
 
-    tags(Tag("Feature: android-ethernet-config"), Tag("Property 7: Configuration Failure Rollback"))
+    tags(Tag("Feature: android-ethernet-config"), Tag("Property 7: 配置失败回滚"))
 
     val minIterations = PropTestConfig(iterations = 20)
 
     // --- Generators ---
 
-    /** Valid IPv4 octet: 0-255 */
+    /** 有效 IPv4 octet: 0-255 */
     val validOctet: Arb<Int> = Arb.int(0..255)
 
-    /** Valid IPv4 address generator */
+    /** 有效 IPv4 地址生成器 */
     val validIpv4: Arb<String> = Arb.bind(validOctet, validOctet, validOctet, validOctet) { a, b, c, d ->
         "$a.$b.$c.$d"
     }
 
-    /** Valid STATIC mode NetworkConfiguration generator */
+    /** 有效 STATIC 模式 NetworkConfiguration 生成器 */
     val staticConfigArb: Arb<NetworkConfiguration> = arbitrary {
         NetworkConfiguration(
             mode = ConfigMode.STATIC,

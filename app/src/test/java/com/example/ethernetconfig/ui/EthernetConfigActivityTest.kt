@@ -17,10 +17,10 @@ import io.mockk.every
 import io.mockk.mockk
 
 /**
- * UI layer unit tests — verify UI-driven logic via ViewModel behavior.
+ * UI 层单元测试 — 通过 ViewModel 行为验证 UI 驱动逻辑。
  *
- * Since this is a local JVM test (non-instrumented), we test the LiveData state and method behavior
- * exposed by the ViewModel to the UI, rather than the actual Android Views.
+ * 由于这是本地 JVM 测试（非 instrumented），我们测试 ViewModel 暴露给 UI 的
+ * LiveData 状态和方法行为，而非实际 Android View。
  *
  * Validates: Requirements 1.1, 1.3, 2.1, 2.2, 2.3, 3.1, 3.2, 3.4, 3.5, 6.1, 6.2, 6.5
  */
@@ -63,7 +63,6 @@ class EthernetConfigActivityTest : FunSpec({
         every { repository.observeNetworkStatus() } returns networkStatusLiveData
         every { repository.getStoredConfiguration() } returns null
         every { repository.getAvailableInterfaces() } returns emptyList()
-        every { repository.getInterfaceStatusViaRoot(any()) } returns null
 
         val vm = EthernetConfigViewModel(application, repository)
         // Observe LiveData to activate MediatorLiveData
@@ -74,7 +73,7 @@ class EthernetConfigActivityTest : FunSpec({
     }
 
     // =========================================================================
-    // Requirement 1.1: DHCP/STATIC mode options exist and are switchable
+    // Requirement 1.1: DHCP/STATIC 模式选项存在且可切换
     // =========================================================================
 
     test("configMode defaults to DHCP") {
@@ -96,7 +95,7 @@ class EthernetConfigActivityTest : FunSpec({
     }
 
     // =========================================================================
-    // Requirement 1.3, 2.1, 2.2, 2.3, 3.1, 3.2: All input fields visible in static mode
+    // Requirement 1.3, 2.1, 2.2, 2.3, 3.1, 3.2: 静态模式下所有输入字段可见
     // (We verify that switching to STATIC pre-fills fields, meaning the UI
     //  should display them. All 5 fields are exposed as LiveData.)
     // =========================================================================
@@ -132,17 +131,17 @@ class EthernetConfigActivityTest : FunSpec({
     }
 
     // =========================================================================
-    // Requirement 6.1: Show "Please enter a valid IPv4 address" error when IP input is invalid
+    // Requirement 6.1: 无效 IP 输入时显示 "请输入有效的 IPv4 地址" 错误提示
     // =========================================================================
 
-    test("invalid IP address produces 'Please enter a valid IPv4 address' error") {
+    test("invalid IP address produces '请输入有效的 IPv4 地址' error") {
         val vm = createViewModel()
         vm.setConfigMode(ConfigMode.STATIC)
 
         val result = vm.validateField(Field.IP_ADDRESS, "999.999.999.999")
 
         result.shouldBeInstanceOf<ValidationResult.Invalid>()
-        result.errorMessage shouldBe "Please enter a valid IPv4 address"
+        result.errorMessage shouldBe "请输入有效的 IPv4 地址"
     }
 
     test("invalid IP address is stored in validationErrors map") {
@@ -152,7 +151,7 @@ class EthernetConfigActivityTest : FunSpec({
         vm.validateField(Field.IP_ADDRESS, "abc.def.ghi.jkl")
 
         val errors = vm.validationErrors.value!!
-        errors[Field.IP_ADDRESS] shouldBe "Please enter a valid IPv4 address"
+        errors[Field.IP_ADDRESS] shouldBe "请输入有效的 IPv4 地址"
     }
 
     test("valid IP address clears error from validationErrors") {
@@ -160,24 +159,24 @@ class EthernetConfigActivityTest : FunSpec({
         vm.setConfigMode(ConfigMode.STATIC)
 
         vm.validateField(Field.IP_ADDRESS, "not-valid")
-        vm.validationErrors.value!![Field.IP_ADDRESS] shouldBe "Please enter a valid IPv4 address"
+        vm.validationErrors.value!![Field.IP_ADDRESS] shouldBe "请输入有效的 IPv4 地址"
 
         vm.validateField(Field.IP_ADDRESS, "192.168.1.50")
         vm.validationErrors.value!!.containsKey(Field.IP_ADDRESS) shouldBe false
     }
 
     // =========================================================================
-    // Requirement 6.2: Show "Please enter a valid subnet mask" error when mask input is invalid
+    // Requirement 6.2: 无效子网掩码输入时显示 "请输入有效的子网掩码" 错误提示
     // =========================================================================
 
-    test("invalid subnet mask produces 'Please enter a valid subnet mask' error") {
+    test("invalid subnet mask produces '请输入有效的子网掩码' error") {
         val vm = createViewModel()
         vm.setConfigMode(ConfigMode.STATIC)
 
         val result = vm.validateField(Field.SUBNET_MASK, "255.255.128.128")
 
         result.shouldBeInstanceOf<ValidationResult.Invalid>()
-        result.errorMessage shouldBe "Please enter a valid subnet mask"
+        result.errorMessage shouldBe "请输入有效的子网掩码"
     }
 
     test("invalid subnet mask is stored in validationErrors map") {
@@ -187,7 +186,7 @@ class EthernetConfigActivityTest : FunSpec({
         vm.validateField(Field.SUBNET_MASK, "123.456.789.0")
 
         val errors = vm.validationErrors.value!!
-        errors[Field.SUBNET_MASK] shouldBe "Please enter a valid subnet mask"
+        errors[Field.SUBNET_MASK] shouldBe "请输入有效的子网掩码"
     }
 
     test("valid subnet mask clears error from validationErrors") {
@@ -195,14 +194,16 @@ class EthernetConfigActivityTest : FunSpec({
         vm.setConfigMode(ConfigMode.STATIC)
 
         vm.validateField(Field.SUBNET_MASK, "invalid")
-        vm.validationErrors.value!![Field.SUBNET_MASK] shouldBe "Please enter a valid subnet mask"
+        vm.validationErrors.value!![Field.SUBNET_MASK] shouldBe "请输入有效的子网掩码"
 
         vm.validateField(Field.SUBNET_MASK, "255.255.255.0")
         vm.validationErrors.value!!.containsKey(Field.SUBNET_MASK) shouldBe false
     }
 
     // =========================================================================
-    // Requirement 6.5: Display "No ethernet connection detected" and disable config when disconnected
+    // Requirement 6.5: 未连接时显示 "未检测到以太网连接" 并禁用配置操作
+    // (We verify the ViewModel exposes disconnected NetworkStatus that the UI
+    //  would use to show the message and disable controls.)
     // =========================================================================
 
     test("disconnected network status is exposed via networkStatus LiveData") {
@@ -221,7 +222,7 @@ class EthernetConfigActivityTest : FunSpec({
         status.isConnected shouldBe false
     }
 
-    test("disconnected status: UI should show 'No ethernet connection detected' based on isConnected=false") {
+    test("disconnected status: UI should show '未检测到以太网连接' based on isConnected=false") {
         val disconnectedStatus = NetworkStatus(
             isConnected = false,
             currentMode = null,
@@ -233,6 +234,8 @@ class EthernetConfigActivityTest : FunSpec({
         val vm = createViewModel(networkStatus = disconnectedStatus)
         vm.networkStatus.observeForever {}
 
+        // The UI layer checks networkStatus.isConnected to decide whether to
+        // show "未检测到以太网连接" and disable configuration controls.
         val status = vm.networkStatus.value!!
         status.isConnected shouldBe false
         status.currentMode shouldBe null
@@ -240,8 +243,8 @@ class EthernetConfigActivityTest : FunSpec({
     }
 
     // =========================================================================
-    // Requirement 3.4: Primary DNS is required
-    // Requirement 3.5: Secondary DNS is optional
+    // Requirement 3.4: 主 DNS 为必填项
+    // Requirement 3.5: 备用 DNS 为选填项
     // =========================================================================
 
     test("primary DNS is required: empty primary DNS makes form invalid in STATIC mode") {

@@ -11,27 +11,27 @@ import io.kotest.property.arbitrary.*
 import io.kotest.property.checkAll
 
 /**
- * Feature: android-ethernet-config, Property 3: Gateway Subnet Range Check Correctness
+ * Feature: android-ethernet-config, Property 3: 网关子网范围检查正确性
  *
  * Validates: Requirements 2.7
  *
- * For any valid IP address, subnet mask, and gateway address, the isGatewayInSubnet function returns true
- * if and only if (gateway & mask) == (ip & mask), i.e., the gateway and IP address are in the same subnet.
+ * 对任意有效的 IP 地址、子网掩码和网关地址，isGatewayInSubnet 函数返回 true
+ * 当且仅当 (gateway & mask) == (ip & mask)，即网关与 IP 地址在同一子网内。
  */
 class GatewaySubnetPropertyTest : FunSpec({
 
-    tags(Tag("Feature: android-ethernet-config"), Tag("Property 3: Gateway Subnet Range Check Correctness"))
+    tags(Tag("Feature: android-ethernet-config"), Tag("Property 3: 网关子网范围检查正确性"))
 
     val minIterations = PropTestConfig(iterations = 20)
 
     // --- Helpers ---
 
-    /** Convert prefix length (0-32) to 32-bit mask Long value */
+    /** 将前缀长度 (0-32) 转换为 32 位掩码 Long 值 */
     fun prefixToMaskLong(prefixLength: Int): Long {
         return if (prefixLength == 0) 0L else (0xFFFFFFFFL shl (32 - prefixLength)) and 0xFFFFFFFFL
     }
 
-    /** Convert 32-bit Long value to dotted decimal string */
+    /** 将 32 位 Long 值转换为点分十进制字符串 */
     fun longToIp(value: Long): String {
         return listOf(
             (value shr 24) and 0xFF,
@@ -41,7 +41,7 @@ class GatewaySubnetPropertyTest : FunSpec({
         ).joinToString(".")
     }
 
-    /** Convert dotted decimal string to 32-bit Long value */
+    /** 将点分十进制字符串转换为 32 位 Long 值 */
     fun ipToLong(ip: String): Long {
         return ip.split(".").fold(0L) { acc, part ->
             (acc shl 8) or part.toLong()
@@ -50,25 +50,25 @@ class GatewaySubnetPropertyTest : FunSpec({
 
     // --- Generators ---
 
-    /** Valid IPv4 octet: 0-255 */
+    /** 有效 IPv4 octet: 0-255 */
     val validOctet: Arb<Int> = Arb.int(0..255)
 
-    /** Valid IPv4 address generator */
+    /** 有效 IPv4 地址生成器 */
     val validIpv4: Arb<String> = Arb.bind(validOctet, validOctet, validOctet, validOctet) { a, b, c, d ->
         "$a.$b.$c.$d"
     }
 
-    /** Valid subnet mask prefix length generator */
+    /** 有效子网掩码前缀长度生成器 */
     val validPrefixLength: Arb<Int> = Arb.int(0..32)
 
-    /** Valid subnet mask generator */
+    /** 有效子网掩码生成器 */
     val validSubnetMask: Arb<String> = validPrefixLength.map { prefix ->
         longToIp(prefixToMaskLong(prefix))
     }
 
     /**
-     * Generate gateway address within the same subnet.
-     * Strategy: Take network portion of IP, then generate random host portion.
+     * 生成同一子网内的网关地址。
+     * 策略：取 IP 的网络部分，然后随机生成主机部分。
      */
     data class SubnetTestCase(
         val ip: String,
@@ -99,8 +99,8 @@ class GatewaySubnetPropertyTest : FunSpec({
     }
 
     /**
-     * Generate gateway address not in the same subnet.
-     * Strategy: Take network portion of IP, then flip at least one bit in the network portion.
+     * 生成不在同一子网内的网关地址。
+     * 策略：取 IP 的网络部分，然后翻转网络部分中的至少一个 bit。
      */
     val gatewayNotInSubnet: Arb<SubnetTestCase> = arbitrary {
         // Use prefix 1-31 to ensure there are both network and host bits to work with
@@ -177,7 +177,7 @@ class GatewaySubnetPropertyTest : FunSpec({
             if (gatewayNetwork != ipNetwork) {
                 val result = NetworkConfigValidator.validateGateway(case.gateway, case.ip, case.mask)
                 result.shouldBeInstanceOf<ValidationResult.Warning>()
-                (result as ValidationResult.Warning).warningMessage shouldBe "Gateway is not within the subnet range"
+                (result as ValidationResult.Warning).warningMessage shouldBe "网关不在子网范围内"
             }
         }
     }
@@ -191,6 +191,6 @@ class GatewaySubnetPropertyTest : FunSpec({
     test("validateGateway returns Invalid for invalid gateway format") {
         val result = NetworkConfigValidator.validateGateway("not.an.ip", "192.168.1.1", "255.255.255.0")
         result.shouldBeInstanceOf<ValidationResult.Invalid>()
-        (result as ValidationResult.Invalid).errorMessage shouldBe "Please enter a valid IPv4 address"
+        (result as ValidationResult.Invalid).errorMessage shouldBe "请输入有效的 IPv4 地址"
     }
 })

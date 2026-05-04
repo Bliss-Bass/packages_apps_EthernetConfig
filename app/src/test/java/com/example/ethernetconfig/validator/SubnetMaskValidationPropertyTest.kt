@@ -11,23 +11,23 @@ import io.kotest.property.arbitrary.*
 import io.kotest.property.checkAll
 
 /**
- * Feature: android-ethernet-config, Property 2: Subnet Mask Validation Correctness
+ * Feature: android-ethernet-config, Property 2: 子网掩码验证正确性
  *
  * Validates: Requirements 2.5
  *
- * For any prefix length n (0 ≤ n ≤ 32), the 32-bit binary number consisting of n consecutive high-order 1s
- * and (32-n) low-order 0s, when converted to dotted decimal, should be accepted by validateSubnetMask as Valid;
- * any dotted decimal string not conforming to this rule should be Invalid.
+ * 对任意前缀长度 n（0 ≤ n ≤ 32），由连续 n 个高位 1 和 (32-n) 个低位 0
+ * 组成的 32 位二进制数转换为点分十进制后，validateSubnetMask 函数应返回 Valid；
+ * 对任意不符合此规则的点分十进制字符串，应返回 Invalid。
  */
 class SubnetMaskValidationPropertyTest : FunSpec({
 
-    tags(Tag("Feature: android-ethernet-config"), Tag("Property 2: Subnet Mask Validation Correctness"))
+    tags(Tag("Feature: android-ethernet-config"), Tag("Property 2: 子网掩码验证正确性"))
 
     val minIterations = PropTestConfig(iterations = 20)
 
     // --- Helper ---
 
-    /** Convert prefix length (0-32) to dotted decimal subnet mask */
+    /** 将前缀长度 (0-32) 转换为点分十进制子网掩码 */
     fun prefixToMask(prefixLength: Int): String {
         val bits = if (prefixLength == 0) 0L else (0xFFFFFFFFL shl (32 - prefixLength)) and 0xFFFFFFFFL
         return listOf(
@@ -40,12 +40,12 @@ class SubnetMaskValidationPropertyTest : FunSpec({
 
     // --- Generators ---
 
-    /** Valid subnet mask generator: Generate dotted decimal mask from prefix lengths 0-32 */
+    /** 有效子网掩码生成器：从前缀长度 0-32 生成对应的点分十进制掩码 */
     val validSubnetMask: Arb<String> = Arb.int(0..32).map { prefixLength ->
         prefixToMask(prefixLength)
     }
 
-    /** Invalid subnet mask generator - violates continuous high-order 1s rule (e.g., 255.0.255.0) */
+    /** 无效子网掩码生成器 - 不满足连续高位 1 规则（如 255.0.255.0） */
     val invalidSubnetMaskNonContiguous: Arb<String> = arbitrary {
         // Generate a 32-bit value that has non-contiguous 1s
         // Strategy: pick two bit positions where we force a 0-then-1 pattern
@@ -66,7 +66,7 @@ class SubnetMaskValidationPropertyTest : FunSpec({
         ).joinToString(".")
     }
 
-    /** Invalid subnet mask generator - invalid IPv4 format (out-of-range octet) */
+    /** 无效子网掩码生成器 - 无效 IPv4 格式（超范围 octet） */
     val invalidSubnetMaskBadFormat: Arb<String> = arbitrary {
         val octets = List(4) { Arb.int(0..255).bind() }.toMutableList()
         val pos = Arb.int(0..3).bind()
@@ -74,13 +74,13 @@ class SubnetMaskValidationPropertyTest : FunSpec({
         octets.joinToString(".")
     }
 
-    /** Invalid subnet mask generator - wrong segment count (not 4 segments) */
+    /** 无效子网掩码生成器 - 错误段数（不是 4 段） */
     val invalidSubnetMaskWrongSegments: Arb<String> = arbitrary {
         val count = Arb.element(1, 2, 3, 5, 6).bind()
         List(count) { Arb.int(0..255).bind().toString() }.joinToString(".")
     }
 
-    /** Invalid subnet mask generator - non-digit characters */
+    /** 无效子网掩码生成器 - 非数字字符 */
     val invalidSubnetMaskNonDigit: Arb<String> = arbitrary {
         val octets = List(4) { Arb.int(0..255).bind().toString() }.toMutableList()
         val pos = Arb.int(0..3).bind()
@@ -147,7 +147,7 @@ class SubnetMaskValidationPropertyTest : FunSpec({
         checkAll(minIterations, invalidSubnetMaskNonContiguous) { mask ->
             val result = NetworkConfigValidator.validateSubnetMask(mask)
             result.shouldBeInstanceOf<ValidationResult.Invalid>()
-            (result as ValidationResult.Invalid).errorMessage shouldBe "Please enter a valid subnet mask"
+            (result as ValidationResult.Invalid).errorMessage shouldBe "请输入有效的子网掩码"
         }
     }
 
