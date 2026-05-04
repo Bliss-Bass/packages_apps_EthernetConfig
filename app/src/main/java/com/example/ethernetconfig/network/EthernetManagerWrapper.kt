@@ -6,6 +6,7 @@ import com.example.ethernetconfig.model.ConfigMode
 import com.example.ethernetconfig.model.NetworkConfiguration
 import com.example.ethernetconfig.model.NetworkStatus
 import java.net.InetAddress
+import java.lang.reflect.Method
 
 /**
  * EthernetManager reflection call wrapper.
@@ -40,7 +41,13 @@ class EthernetManagerWrapper(private val context: Context) {
         val manager = ethernetManager
         if (manager != null) {
             try {
-                val getConfigMethod = manager.javaClass.getMethod("getConfiguration")
+                // Try to find the method directly, fallback to declared method if hidden
+                val getConfigMethod = try {
+                    manager.javaClass.getMethod("getConfiguration")
+                } catch (e: NoSuchMethodException) {
+                    manager.javaClass.getDeclaredMethod("getConfiguration")
+                }
+                getConfigMethod.isAccessible = true
                 val ipConfiguration = getConfigMethod.invoke(manager)
                 if (ipConfiguration != null) {
                     return parseIpConfiguration(ipConfiguration)
@@ -611,8 +618,13 @@ class EthernetManagerWrapper(private val context: Context) {
         val dnsList = mutableListOf<InetAddress>()
         if (config.primaryDns.isNotEmpty()) dnsList.add(parseIpv4Address(config.primaryDns))
         if (config.secondaryDns.isNotEmpty()) dnsList.add(parseIpv4Address(config.secondaryDns))
-        staticBuilderClass.getMethod("setDnsServers", List::class.java)
-            .invoke(staticBuilder, dnsList as List<InetAddress>)
+        
+        // Reflectively invoke setDnsServers, trying Iterable and List
+        try {
+            staticBuilderClass.getMethod("setDnsServers", Iterable::class.java).invoke(staticBuilder, dnsList)
+        } catch (e: NoSuchMethodException) {
+            staticBuilderClass.getMethod("setDnsServers", List::class.java).invoke(staticBuilder, dnsList)
+        }
 
         val staticIpConfig = staticBuilderClass.getMethod("build").invoke(staticBuilder)
 
