@@ -1,5 +1,5 @@
 /**
- * Repository 层：协调各数据源，提供统一的数据访问接口。
- * 如 EthernetConfigRepository，封装配置读取、应用和回滚逻辑。
+ * Repository layer: coordinates various data sources and provides a unified data access interface.
+ * Such as EthernetConfigRepository, which encapsulates configuration reading, application, and rollback logic.
  */
 package com.example.ethernetconfig.repository

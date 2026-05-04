@@ -1,14 +1,14 @@
 package com.example.ethernetconfig.model
 
 /**
- * 网络状态数据类，表示当前以太网接口的连接状态和网络参数。
+ * Network status data class, representing the connection status and network parameters of the current Ethernet interface.
  *
- * @param isConnected 以太网接口是否已连接
- * @param currentMode 当前使用的网络模式（DHCP 或 STATIC），未连接时为 null
- * @param currentIpAddress 当前生效的 IP 地址，未连接时为 null
- * @param currentSubnetMask 当前生效的子网掩码，未连接时为 null
- * @param currentGateway 当前生效的网关地址，未连接时为 null
- * @param currentDns 当前生效的 DNS 服务器地址列表，未连接时为 null
+ * @param isConnected Whether the Ethernet interface is connected
+ * @param currentMode Current network mode (DHCP or STATIC), null if not connected
+ * @param currentIpAddress Current active IP address, null if not connected
+ * @param currentSubnetMask Current active subnet mask, null if not connected
+ * @param currentGateway Current active gateway address, null if not connected
+ * @param currentDns Current active DNS server addresses, null if not connected
  */
 data class NetworkStatus(
     val isConnected: Boolean,

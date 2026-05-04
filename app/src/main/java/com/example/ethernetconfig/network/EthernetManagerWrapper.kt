@@ -4,18 +4,19 @@ import android.content.Context
 import android.util.Log
 import com.example.ethernetconfig.model.ConfigMode
 import com.example.ethernetconfig.model.NetworkConfiguration
+import com.example.ethernetconfig.model.NetworkStatus
 import java.net.InetAddress
 
 /**
- * EthernetManager 反射调用封装。
+ * EthernetManager reflection call wrapper.
  *
- * EthernetManager 是 Android 隐藏 API，普通应用无法直接访问。
- * 本类通过反射机制获取 EthernetManager 实例并调用其方法，
- * 实现以太网接口的 DHCP / 静态 IP 配置切换。
+ * EthernetManager is a hidden Android API and cannot be directly accessed by normal applications.
+ * This class uses reflection to obtain an EthernetManager instance and call its methods,
+ * implementing DHCP / static IP configuration switching for Ethernet interfaces.
  *
- * 需要 android.permission.CONNECTIVITY_INTERNAL 或系统签名权限。
+ * Requires android.permission.CONNECTIVITY_INTERNAL or system signature permissions.
  *
- * @param context Android 上下文，用于获取系统服务
+ * @param context Android context, used to obtain system services
  */
 class EthernetManagerWrapper(private val context: Context) {
 
@@ -27,15 +28,15 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 读取当前以太网配置。
+     * Read the current Ethernet configuration.
      *
-     * 通过反射调用 EthernetManager.getConfiguration() 获取当前的
-     * IpConfiguration，然后解析其中的 IP 地址、子网掩码、网关和 DNS 信息。
+     * Calls EthernetManager.getConfiguration() via reflection to get the current
+     * IpConfiguration, then parses the IP address, subnet mask, gateway, and DNS information.
      *
-     * @return 当前网络配置，如果 EthernetManager 不可用或读取失败则返回 null
+     * @return Current network configuration, or null if EthernetManager is unavailable or reading fails
      */
     fun getConfiguration(): NetworkConfiguration? {
-        // 方案 1：通过 EthernetManager 反射
+        // Option 1: Via EthernetManager reflection
         val manager = ethernetManager
         if (manager != null) {
             try {
@@ -49,7 +50,7 @@ class EthernetManagerWrapper(private val context: Context) {
             }
         }
 
-        // 方案 2：通过 root + ip 命令读取当前配置
+        // Option 2: Read current configuration via root + ip command
         if (hasRootAccess()) {
             return getConfigurationViaRoot()
         }
@@ -58,23 +59,23 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 通过 root 权限读取指定接口的网络状态（不依赖系统 NetworkCallback）。
-     * 即使没有 DHCP 服务器，只要物理连接了就能读取链路状态。
+     * Read the network status of a specified interface via root privileges (independent of system NetworkCallback).
+     * Even if there is no DHCP server, the link state can be read as long as there is a physical connection.
      */
     fun getInterfaceStatusViaRoot(interfaceName: String): NetworkStatus? {
         if (!hasRootAccess()) return null
         return try {
             val linkOutput = execRoot("ip link show $interfaceName")
 
-            // 检查接口是否存在
+            // Check if interface exists
             if (linkOutput.isEmpty() || linkOutput.contains("does not exist")) return null
 
-            // 检查物理连接状态：LOWER_UP 表示网线已插入
+            // Check physical connection status: LOWER_UP indicates the cable is plugged in
             val isPhysicallyConnected = linkOutput.contains("LOWER_UP")
-            // UP 表示接口已启用
+            // UP indicates the interface is enabled
             val isUp = linkOutput.contains(",UP") || linkOutput.contains("<UP")
 
-            // 读取 IP 地址
+            // Read IP address
             val addrOutput = try { execRoot("ip -4 addr show $interfaceName") } catch (_: Exception) { "" }
             val inetRegex = Regex("""inet (\d+\.\d+\.\d+\.\d+)/(\d+)""")
             val inetMatch = inetRegex.find(addrOutput)
@@ -83,12 +84,12 @@ class EthernetManagerWrapper(private val context: Context) {
             val prefix = inetMatch?.groupValues?.get(2)?.toIntOrNull() ?: 0
             val subnetMask = if (prefix > 0) prefixLengthToSubnetMask(prefix) else null
 
-            // 读取网关
+            // Read gateway
             val routeOutput = try { execRoot("ip route show default dev $interfaceName") } catch (_: Exception) { "" }
             val gwRegex = Regex("""default via (\d+\.\d+\.\d+\.\d+)""")
             val gateway = gwRegex.find(routeOutput)?.groupValues?.get(1)
 
-            // 读取 DNS
+            // Read DNS
             val dnsOutput = try { execRoot("getprop net.dns1") } catch (_: Exception) { "" }
             val dns = if (dnsOutput.isNotEmpty()) listOf(dnsOutput) else null
 
@@ -108,17 +109,17 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 通过 root 权限读取当前网络配置。
+     * Read the current network configuration via root privileges.
      */
     private fun getConfigurationViaRoot(): NetworkConfiguration? {
         return try {
-            // 找到第一个以太网接口
+            // Find the first Ethernet interface
             val interfaces = getAvailableInterfaces()
             val iface = interfaces.firstOrNull() ?: return null
 
             val addrOutput = execRoot("ip addr show $iface")
 
-            // 解析 IP 地址：inet 192.168.1.100/24
+            // Parse IP address: inet 192.168.1.100/24
             val inetRegex = Regex("""inet (\d+\.\d+\.\d+\.\d+)/(\d+)""")
             val inetMatch = inetRegex.find(addrOutput)
 
@@ -127,7 +128,7 @@ class EthernetManagerWrapper(private val context: Context) {
                 val prefix = inetMatch.groupValues[2].toInt()
                 val mask = prefixLengthToSubnetMask(prefix)
 
-                // 解析网关
+                // Parse gateway
                 val routeOutput = try { execRoot("ip route show default dev $iface") } catch (_: Exception) { "" }
                 val gwRegex = Regex("""default via (\d+\.\d+\.\d+\.\d+)""")
                 val gateway = gwRegex.find(routeOutput)?.groupValues?.get(1) ?: ""
@@ -149,21 +150,21 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 将静态 IP 配置应用到以太网接口（默认接口）。
+     * Apply static IP configuration to the Ethernet interface (default interface).
      */
     fun setConfiguration(config: NetworkConfiguration): Result<Unit> {
         return setConfiguration(config, config.interfaceName)
     }
 
     /**
-     * 将以太网接口切换到 DHCP 模式（默认接口）。
+     * Switch the Ethernet interface to DHCP mode (default interface).
      */
     fun setDhcpMode(): Result<Unit> {
         return setDhcpMode("eth0")
     }
 
     /**
-     * 检查是否有 root 权限。
+     * Check if there is root access.
      */
     fun hasRootAccess(): Boolean {
         return try {
@@ -177,25 +178,25 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 检查 EthernetManager 是否可用。
+     * Check if EthernetManager is available.
      *
-     * @return 如果 EthernetManager 实例获取成功则返回 true，否则返回 false
+     * @return true if EthernetManager instance was successfully obtained, false otherwise
      */
     fun isAvailable(): Boolean = ethernetManager != null
 
     /**
-     * 获取所有可用的以太网接口名称列表。
+     * Get a list of all available Ethernet interface names.
      *
-     * 优先通过反射调用 EthernetManager.getAvailableInterfaces()，
-     * 如果不可用则通过 NetworkInterface 枚举以太网接口。
+     * Prioritize calling EthernetManager.getAvailableInterfaces() via reflection,
+     * if unavailable, enumerate Ethernet interfaces via NetworkInterface.
      *
-     * @return 以太网接口名称列表（如 ["eth0", "eth1"]），无可用接口时返回空列表
+     * @return List of Ethernet interface names (e.g., ["eth0", "eth1"]), returns empty list if no interfaces are available
      */
     fun getAvailableInterfaces(): List<String> {
-        // 合并所有方法的结果，去重排序
+        // Merge results from all methods, deduplicate and sort
         val all = mutableSetOf<String>()
         all.addAll(getInterfacesFromEthernetManager())
-        // 优先用 root 执行 ip link（能看到所有接口，包括没有 DHCP 的）
+        // Prioritize executing ip link with root (can see all interfaces, including those without DHCP)
         all.addAll(getInterfacesFromIpCommandRoot())
         all.addAll(getInterfacesFromIpCommand())
         all.addAll(getInterfacesFromSysfs())
@@ -203,7 +204,7 @@ class EthernetManagerWrapper(private val context: Context) {
         return all.sorted()
     }
 
-    /** 方法 1：通过 EthernetManager 反射获取 */
+    /** Method 1: Obtain via EthernetManager reflection */
     private fun getInterfacesFromEthernetManager(): List<String> {
         val manager = ethernetManager ?: return emptyList()
         return try {
@@ -217,8 +218,8 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 方法 2：通过 root 执行 `ip link show` 枚举所有接口。
-     * 能看到没有 DHCP、没有 IP 的接口（只要物理连接了就能看到）。
+     * Method 2: Enumerate all interfaces by executing "ip link show" via root.
+     * Can see interfaces without DHCP or IP (visible as long as physically connected).
      */
     private fun getInterfacesFromIpCommandRoot(): List<String> {
         if (!hasRootAccess()) return emptyList()
@@ -239,7 +240,7 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 方法 3：通过普通权限 `ip link show` 命令。
+     * Method 3: Via standard permission "ip link show" command.
      */
     private fun getInterfacesFromIpCommand(): List<String> {
         return try {
@@ -247,7 +248,7 @@ class EthernetManagerWrapper(private val context: Context) {
             val output = process.inputStream.bufferedReader().readText()
             process.waitFor()
 
-            // 解析 ip link show 输出，格式如：
+            // Parse ip link show output, format like:
             // 1: lo: <LOOPBACK,UP,LOWER_UP> ...
             // 2: eth0: <BROADCAST,MULTICAST> ...
             // 3: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP> ...
@@ -265,7 +266,7 @@ class EthernetManagerWrapper(private val context: Context) {
         }
     }
 
-    /** 方法 3：通过 /sys/class/net/ 读取（可能被 SELinux 限制） */
+    /** Method 3: Read via /sys/class/net/ (may be restricted by SELinux) */
     private fun getInterfacesFromSysfs(): List<String> {
         return try {
             val netDir = java.io.File("/sys/class/net")
@@ -294,7 +295,7 @@ class EthernetManagerWrapper(private val context: Context) {
         }
     }
 
-    /** 方法 4：通过 NetworkInterface（只能看到 UP 的接口） */
+    /** Method 4: Via NetworkInterface (can only see UP interfaces) */
     private fun getInterfacesFromNetworkInterface(): List<String> {
         return try {
             java.net.NetworkInterface.getNetworkInterfaces()?.toList()
@@ -312,25 +313,25 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 将静态 IP 配置应用到指定的以太网接口。
+     * Apply static IP configuration to the specified Ethernet interface.
      *
-     * @param config 要应用的网络配置
-     * @param interfaceName 目标接口名称（如 "eth0"）
-     * @return 成功返回 Result.success，失败返回包含异常信息的 Result.failure
+     * @param config Network configuration to apply
+     * @param interfaceName Target interface name (e.g., "eth0")
+     * @return Result.success on success, Result.failure with exception on failure
      */
     fun setConfiguration(config: NetworkConfiguration, interfaceName: String): Result<Unit> {
-        // 方案 1：通过 root + ip 命令配置（最可靠）
+        // Option 1: Configure via root + ip command (most reliable)
         if (hasRootAccess()) {
             return setConfigurationViaRoot(config, interfaceName)
         }
 
-        // 方案 2：通过 EthernetManager API/反射
+        // Option 2: Via EthernetManager API/reflection
         val manager = ethernetManager
             ?: return Result.failure(IllegalStateException("EthernetManager is not available and no root access"))
         return try {
             val ipConfiguration = buildStaticIpConfiguration(config)
 
-            // Android 13+ (API 33): 优先使用官方 updateConfiguration API
+            // Android 13+ (API 33): Prioritize using official updateConfiguration API
             if (android.os.Build.VERSION.SDK_INT >= 33) {
                 try {
                     val updateRequestClass = Class.forName("android.net.EthernetNetworkUpdateRequest")
@@ -350,7 +351,7 @@ class EthernetManagerWrapper(private val context: Context) {
                         java.util.concurrent.Executor::class.java,
                         Class.forName("android.os.OutcomeReceiver")
                     )
-                    // 使用同步方式：传 null callback，用 try-catch 捕获
+                    // Using synchronous way: pass null callback, use try-catch to capture
                     updateMethod.invoke(manager, interfaceName, request,
                         context.mainExecutor, null)
                     return Result.success(Unit)
@@ -359,7 +360,7 @@ class EthernetManagerWrapper(private val context: Context) {
                 }
             }
 
-            // 回退：setConfiguration(String, IpConfiguration)
+            // Fallback: setConfiguration(String, IpConfiguration)
             try {
                 val setConfigMethod = manager.javaClass.getMethod(
                     "setConfiguration", String::class.java, ipConfiguration.javaClass
@@ -379,24 +380,24 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 将指定以太网接口切换到 DHCP 模式。
+     * Switch the specified Ethernet interface to DHCP mode.
      *
-     * @param interfaceName 目标接口名称（如 "eth0"）
-     * @return 成功返回 Result.success，失败返回包含异常信息的 Result.failure
+     * @param interfaceName Target interface name (e.g., "eth0")
+     * @return Result.success on success, Result.failure with exception on failure
      */
     fun setDhcpMode(interfaceName: String): Result<Unit> {
-        // 方案 1：通过 root + dhcpcd/ip 命令
+        // Option 1: Via root + dhcpcd/ip command
         if (hasRootAccess()) {
             return setDhcpViaRoot(interfaceName)
         }
 
-        // 方案 2：通过 EthernetManager API/反射
+        // Option 2: Via EthernetManager API/reflection
         val manager = ethernetManager
             ?: return Result.failure(IllegalStateException("EthernetManager is not available and no root access"))
         return try {
             val ipConfiguration = buildDhcpIpConfiguration()
 
-            // Android 13+ (API 33): 优先使用官方 updateConfiguration API
+            // Android 13+ (API 33): Prioritize using official updateConfiguration API
             if (android.os.Build.VERSION.SDK_INT >= 33) {
                 try {
                     val updateRequestClass = Class.forName("android.net.EthernetNetworkUpdateRequest")
@@ -424,7 +425,7 @@ class EthernetManagerWrapper(private val context: Context) {
                 }
             }
 
-            // 回退
+            // Fallback
             try {
                 val setConfigMethod = manager.javaClass.getMethod(
                     "setConfiguration", String::class.java, ipConfiguration.javaClass
@@ -446,7 +447,7 @@ class EthernetManagerWrapper(private val context: Context) {
     // ---- Private helpers ----
 
     /**
-     * 解析 IpConfiguration 对象，提取网络配置参数。
+     * Parse IpConfiguration object and extract network configuration parameters.
      */
     private fun parseIpConfiguration(ipConfiguration: Any): NetworkConfiguration {
         val ipAssignment = getIpAssignment(ipConfiguration)
@@ -476,7 +477,7 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 获取 IpConfiguration 的 ipAssignment 字段值。
+     * Get the ipAssignment field value from IpConfiguration.
      */
     private fun getIpAssignment(ipConfiguration: Any): String {
         return try {
@@ -496,7 +497,7 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 获取 IpConfiguration 的 staticIpConfiguration 字段。
+     * Get the staticIpConfiguration field from IpConfiguration.
      */
     private fun getStaticIpConfiguration(ipConfiguration: Any): Any? {
         return try {
@@ -515,7 +516,7 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 从 StaticIpConfiguration 中提取 IP 地址字符串。
+     * Extract IP address string from StaticIpConfiguration.
      */
     private fun extractIpAddress(staticConfig: Any): String {
         return try {
@@ -530,7 +531,7 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 从 StaticIpConfiguration 中提取前缀长度。
+     * Extract prefix length from StaticIpConfiguration.
      */
     private fun extractPrefixLength(staticConfig: Any): Int {
         return try {
@@ -544,7 +545,7 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 从 StaticIpConfiguration 中提取网关地址。
+     * Extract gateway address from StaticIpConfiguration.
      */
     private fun extractGateway(staticConfig: Any): String {
         return try {
@@ -557,7 +558,7 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 从 StaticIpConfiguration 中提取 DNS 服务器列表。
+     * Extract DNS server list from StaticIpConfiguration.
      */
     @Suppress("UNCHECKED_CAST")
     private fun extractDnsServers(staticConfig: Any): List<String> {
@@ -572,9 +573,9 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 构造静态 IP 模式的 IpConfiguration 对象。
-     * Android 13+: 使用官方 Builder API
-     * Android 12-: 使用反射
+     * Construct IpConfiguration object for static IP mode.
+     * Android 13+: Use official Builder API
+     * Android 12-: Use reflection
      */
     private fun buildStaticIpConfiguration(config: NetworkConfiguration): Any {
         if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -583,7 +584,7 @@ class EthernetManagerWrapper(private val context: Context) {
         return buildStaticIpConfigurationWithReflection(config)
     }
 
-    /** Android 13+ 使用官方 Builder API 构造 IpConfiguration */
+    /** Android 13+ uses official Builder API to construct IpConfiguration */
     private fun buildStaticIpConfigurationWithBuilder(config: NetworkConfiguration): Any {
         val prefixLength = subnetMaskToPrefixLength(config.subnetMask)
         val ipAddress = parseIpv4Address(config.ipAddress)
@@ -626,13 +627,13 @@ class EthernetManagerWrapper(private val context: Context) {
         return ipConfigBuilderClass.getMethod("build").invoke(ipConfigBuilder)!!
     }
 
-    /** Android 12- 使用反射构造 IpConfiguration */
+    /** Android 12- uses reflection to construct IpConfiguration */
     private fun buildStaticIpConfigurationWithReflection(config: NetworkConfiguration): Any {
-        // 创建 StaticIpConfiguration 实例
+        // Create StaticIpConfiguration instance
         val staticIpConfigClass = Class.forName("android.net.StaticIpConfiguration")
         val staticIpConfig = staticIpConfigClass.getDeclaredConstructor().newInstance()
 
-        // 设置 IP 地址和前缀长度（通过 LinkAddress）
+        // Set IP address and prefix length (via LinkAddress)
         val prefixLength = subnetMaskToPrefixLength(config.subnetMask)
         val ipAddress = parseIpv4Address(config.ipAddress)
         val linkAddressClass = Class.forName("android.net.LinkAddress")
@@ -641,13 +642,13 @@ class EthernetManagerWrapper(private val context: Context) {
             .newInstance(ipAddress, prefixLength)
         staticIpConfigClass.getField("ipAddress").set(staticIpConfig, linkAddress)
 
-        // 设置网关
+        // Set gateway
         if (config.gateway.isNotEmpty()) {
             val gateway = parseIpv4Address(config.gateway)
             staticIpConfigClass.getField("gateway").set(staticIpConfig, gateway)
         }
 
-        // 设置 DNS 服务器
+        // Set DNS servers
         @Suppress("UNCHECKED_CAST")
         val dnsServers = staticIpConfigClass.getField("dnsServers")
             .get(staticIpConfig) as ArrayList<InetAddress>
@@ -658,7 +659,7 @@ class EthernetManagerWrapper(private val context: Context) {
             dnsServers.add(parseIpv4Address(config.secondaryDns))
         }
 
-        // 创建 IpConfiguration 并设置为 STATIC 模式
+        // Create IpConfiguration and set to STATIC mode
         val ipConfigClass = Class.forName("android.net.IpConfiguration")
         val ipConfig = createIpConfiguration(ipConfigClass, "STATIC", staticIpConfig)
 
@@ -666,10 +667,10 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 构造 DHCP 模式的 IpConfiguration 对象。
+     * Construct IpConfiguration object for DHCP mode.
      */
     private fun buildDhcpIpConfiguration(): Any {
-        // Android 13+: 使用 IpConfiguration.Builder（不设置 staticIpConfiguration 即为 DHCP）
+        // Android 13+: Use IpConfiguration.Builder (defaulting to DHCP if staticIpConfiguration is not set)
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             try {
                 val ipConfigBuilderClass = Class.forName("android.net.IpConfiguration\$Builder")
@@ -680,14 +681,14 @@ class EthernetManagerWrapper(private val context: Context) {
             }
         }
 
-        // 回退：反射
+        // Fallback: reflection
         val ipConfigClass = Class.forName("android.net.IpConfiguration")
         return createIpConfiguration(ipConfigClass, "DHCP", null)
     }
 
     /**
-     * 创建 IpConfiguration 实例。
-     * 优先使用 4 参数构造函数（跨版本最可靠），回退到无参构造 + setter/字段。
+     * Create IpConfiguration instance.
+     * Prioritize using the 4-argument constructor (most reliable across versions), fallback to no-arg constructor + setter/field.
      */
     private fun createIpConfiguration(
         ipConfigClass: Class<*>,
@@ -700,7 +701,7 @@ class EthernetManagerWrapper(private val context: Context) {
         val proxyNoneValue = enumMap["ProxySettings.NONE"]
             ?: enumMap["ProxySettings.UNASSIGNED"]
 
-        // 方法 1：4 参数构造函数 IpConfiguration(IpAssignment, ProxySettings, StaticIpConfiguration, ProxyInfo)
+        // Method 1: 4-argument constructor IpConfiguration(IpAssignment, ProxySettings, StaticIpConfiguration, ProxyInfo)
         try {
             val staticIpConfigClass = Class.forName("android.net.StaticIpConfiguration")
             val proxyInfoClass = Class.forName("android.net.ProxyInfo")
@@ -716,7 +717,7 @@ class EthernetManagerWrapper(private val context: Context) {
             Log.d(TAG, "4-arg constructor failed: ${e.message}, trying setter approach")
         }
 
-        // 方法 2：无参构造 + setter/字段
+        // Method 2: No-arg constructor + setter/field
         val ipConfig = ipConfigClass.getDeclaredConstructor().newInstance()
         setIpAssignment(ipConfig, ipConfigClass, assignmentName)
         if (staticIpConfig != null) {
@@ -727,15 +728,15 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 设置 IpConfiguration 的 ipAssignment 字段。
-     * 通过遍历 IpConfiguration 内部枚举类获取枚举值，兼容所有 Android 版本。
-     * 参考：https://juejin.cn/post/7122626970596638734
+     * Set the ipAssignment field of IpConfiguration.
+     * Obtain enum values by traversing IpConfiguration internal enum classes, compatible with all Android versions.
+     * Reference: https://juejin.cn/post/7122626970596638734
      */
     private fun setIpAssignment(ipConfig: Any, ipConfigClass: Class<*>, assignmentName: String) {
-        // 遍历 IpConfiguration 的所有内部类，找到枚举值
+        // Traverse all internal classes of IpConfiguration to find enum values
         val enumMap = getIpConfigurationEnumMap(ipConfigClass)
 
-        // 设置 ipAssignment
+        // Set ipAssignment
         val ipAssignmentValue = enumMap["IpAssignment.$assignmentName"]
             ?: throw IllegalStateException("Cannot find IpAssignment.$assignmentName")
 
@@ -743,13 +744,13 @@ class EthernetManagerWrapper(private val context: Context) {
             val field = ipConfigClass.getField("ipAssignment")
             field.set(ipConfig, ipAssignmentValue)
         } catch (_: NoSuchFieldException) {
-            // 尝试私有字段
+            // Try private field
             val field = ipConfigClass.getDeclaredField("ipAssignment")
             field.isAccessible = true
             field.set(ipConfig, ipAssignmentValue)
         }
 
-        // 同时设置 proxySettings 为 NONE（部分 ROM 要求）
+        // Also set proxySettings to NONE (required by some ROMs)
         val proxyNone = enumMap["ProxySettings.NONE"]
         if (proxyNone != null) {
             try {
@@ -760,14 +761,14 @@ class EthernetManagerWrapper(private val context: Context) {
                     val proxyField = ipConfigClass.getDeclaredField("proxySettings")
                     proxyField.isAccessible = true
                     proxyField.set(ipConfig, proxyNone)
-                } catch (_: Exception) { /* 忽略，不是所有版本都有 */ }
+                } catch (_: Exception) { /* Ignore, not available in all versions */ }
             }
         }
     }
 
     /**
-     * 遍历 IpConfiguration 的所有内部枚举类，构建 "类名.枚举值" -> 枚举对象 的映射。
-     * 例如：{"IpAssignment.DHCP" -> DHCP, "IpAssignment.STATIC" -> STATIC, "ProxySettings.NONE" -> NONE, ...}
+     * Traverse all internal enum classes of IpConfiguration to build a "ClassName.EnumValue" -> EnumObject mapping.
+     * Example: {"IpAssignment.DHCP" -> DHCP, "IpAssignment.STATIC" -> STATIC, "ProxySettings.NONE" -> NONE, ...}
      */
     private fun getIpConfigurationEnumMap(ipConfigClass: Class<*>): Map<String, Any> {
         val enumMap = mutableMapOf<String, Any>()
@@ -781,8 +782,8 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 设置 IpConfiguration 的 staticIpConfiguration。
-     * 兼容不同 Android 版本。
+     * Set the staticIpConfiguration of IpConfiguration.
+     * Compatible with different Android versions.
      */
     private fun setStaticIpConfig(
         ipConfig: Any,
@@ -790,14 +791,14 @@ class EthernetManagerWrapper(private val context: Context) {
         @Suppress("UNUSED_PARAMETER") staticIpConfigClass: Class<*>,
         staticIpConfig: Any
     ) {
-        // 方法 1：公开字段
+        // Method 1: Public field
         try {
             val field = ipConfigClass.getField("staticIpConfiguration")
             field.set(ipConfig, staticIpConfig)
             return
         } catch (_: Exception) { }
 
-        // 方法 2：setter 方法
+        // Method 2: setter method
         try {
             val setter = ipConfigClass.getDeclaredMethod("setStaticIpConfiguration",
                 Class.forName("android.net.StaticIpConfiguration"))
@@ -805,7 +806,7 @@ class EthernetManagerWrapper(private val context: Context) {
             return
         } catch (_: Exception) { }
 
-        // 方法 3：私有字段 mStaticIpConfiguration
+        // Method 3: Private field mStaticIpConfiguration
         try {
             val field = ipConfigClass.getDeclaredField("mStaticIpConfiguration")
             field.isAccessible = true
@@ -817,8 +818,8 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 将子网掩码字符串转换为前缀长度。
-     * 例如 "255.255.255.0" -> 24
+     * Convert subnet mask string to prefix length.
+     * Example: "255.255.255.0" -> 24
      */
     internal fun subnetMaskToPrefixLength(mask: String): Int {
         if (mask.isEmpty()) return 24
@@ -832,8 +833,8 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 将前缀长度转换为子网掩码字符串。
-     * 例如 24 -> "255.255.255.0"
+     * Convert prefix length to subnet mask string.
+     * Example: 24 -> "255.255.255.0"
      */
     internal fun prefixLengthToSubnetMask(prefixLength: Int): String {
         val mask = if (prefixLength == 0) {
@@ -846,13 +847,13 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 将 IPv4 地址字符串解析为 InetAddress，不经过 DNS 解析。
-     * 使用 InetAddress.getByAddress() 直接从字节数组构造，
-     * 避免在无网络环境下 InetAddress.getByName() 触发 DNS 查找失败。
+     * Parse IPv4 address string to InetAddress without DNS resolution.
+     * Use InetAddress.getByAddress() to construct directly from byte array,
+     * avoiding DNS lookup failure triggered by InetAddress.getByName() in non-network environments.
      *
-     * @param ip IPv4 地址字符串（如 "192.168.1.100"）
-     * @return InetAddress 实例
-     * @throws IllegalArgumentException 如果 IP 格式无效
+     * @param ip IPv4 address string (e.g., "192.168.1.100")
+     * @return InetAddress instance
+     * @throws IllegalArgumentException if IP format is invalid
      */
     private fun parseIpv4Address(ip: String): InetAddress {
         val parts = ip.split(".")
@@ -870,11 +871,11 @@ class EthernetManagerWrapper(private val context: Context) {
         return InetAddress.getByAddress(bytes)
     }
 
-    // ---- Root-based configuration (最可靠，不依赖 EthernetManager) ----
+    // ---- Root-based configuration (most reliable, does not depend on EthernetManager) ----
 
     /**
-     * 通过 root 权限使用 ip 命令配置静态 IP。
-     * 同时通过 settings 写入配置，让系统 EthernetService 也知道是静态模式。
+     * Configure static IP using ip command via root privileges.
+     * Also write configuration via settings so that the system EthernetService knows it's in static mode.
      */
     private fun setConfigurationViaRoot(config: NetworkConfiguration, interfaceName: String): Result<Unit> {
         val prefixLength = subnetMaskToPrefixLength(config.subnetMask)
@@ -894,7 +895,7 @@ class EthernetManagerWrapper(private val context: Context) {
     }
 
     /**
-     * 以 root 权限执行 shell 命令。
+     * Execute shell command with root privileges.
      */
     private fun execRoot(command: String): String {
         val process = Runtime.getRuntime().exec(arrayOf("su", "-c", command))

@@ -5,18 +5,18 @@ import com.example.ethernetconfig.model.ConfigMode
 import com.example.ethernetconfig.model.NetworkConfiguration
 
 /**
- * 配置持久化存储，使用 SharedPreferences 保存和加载网络配置。
+ * Configuration persistence storage, uses SharedPreferences to save and load network configurations.
  *
- * @param context Android 上下文，用于获取 SharedPreferences 实例
+ * @param context Android context, used to obtain SharedPreferences instance
  */
 class ConfigStorage(context: Context) {
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     /**
-     * 将网络配置持久化到 SharedPreferences。
+     * Persists network configuration to SharedPreferences.
      *
-     * @param config 要保存的网络配置
+     * @param config Network configuration to save
      */
     fun saveConfiguration(config: NetworkConfiguration) {
         prefs.edit()
@@ -31,9 +31,9 @@ class ConfigStorage(context: Context) {
     }
 
     /**
-     * 从 SharedPreferences 加载已保存的网络配置。
+     * Loads saved network configuration from SharedPreferences.
      *
-     * @return 已保存的网络配置，如果没有保存过配置则返回 null
+     * @return Saved network configuration, or null if no configuration has been saved
      */
     fun loadConfiguration(): NetworkConfiguration? {
         val modeName = prefs.getString(KEY_CONFIG_MODE, null) ?: return null
@@ -54,7 +54,7 @@ class ConfigStorage(context: Context) {
     }
 
     /**
-     * 清除所有已保存的网络配置。
+     * Clears all saved network configurations.
      */
     fun clearConfiguration() {
         prefs.edit()

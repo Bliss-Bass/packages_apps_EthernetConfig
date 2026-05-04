@@ -16,96 +16,96 @@ import com.example.ethernetconfig.repository.EthernetConfigRepository
 import com.example.ethernetconfig.validator.NetworkConfigValidator
 
 /**
- * 以太网配置 ViewModel，管理 UI 状态和业务逻辑。
+ * Ethernet configuration ViewModel, manages UI state and business logic.
  *
- * 负责配置模式切换、字段验证、表单状态管理和配置应用。
- * 通过 LiveData 向 UI 层提供响应式的状态更新。
+ * Responsible for configuration mode switching, field validation, form state management, and configuration application.
+ * Provides reactive state updates to the UI layer via LiveData.
  *
- * @param application Android Application 实例
- * @param repository 数据仓库，协调底层数据源
+ * @param application Android Application instance
+ * @param repository Data repository coordinating underlying data sources
  */
 class EthernetConfigViewModel(
     application: Application,
     private val repository: EthernetConfigRepository
 ) : AndroidViewModel(application) {
 
-    // ---- 配置模式 ----
+    // ---- Configuration Mode ----
 
     private val _configMode = MutableLiveData(ConfigMode.DHCP)
 
-    /** 当前配置模式（DHCP 或 STATIC） */
+    /** Current configuration mode (DHCP or STATIC) */
     val configMode: LiveData<ConfigMode> get() = _configMode
 
-    // ---- 接口选择 ----
+    // ---- Interface Selection ----
 
     private val _availableInterfaces = MutableLiveData<List<String>>(emptyList())
 
-    /** 可用的以太网接口列表 */
+    /** List of available Ethernet interfaces */
     val availableInterfaces: LiveData<List<String>> get() = _availableInterfaces
 
     private val _selectedInterface = MutableLiveData("eth0")
 
-    /** 当前选中的以太网接口名称 */
+    /** Currently selected Ethernet interface name */
     val selectedInterface: LiveData<String> get() = _selectedInterface
 
-    // ---- 网络状态 ----
+    // ---- Network Status ----
 
-    /** 网络连接状态，由 Repository 代理 NetworkMonitor 提供 */
+    /** Network connection status, provided by the Repository via NetworkMonitor */
     val networkStatus: LiveData<NetworkStatus> = repository.observeNetworkStatus()
 
-    /** 通过 root 读取的网络状态（补充系统 NetworkMonitor 无法检测的情况） */
+    /** Network status read via root (complements cases where system NetworkMonitor cannot detect) */
     private val _rootNetworkStatus = MutableLiveData<NetworkStatus>()
     val rootNetworkStatus: LiveData<NetworkStatus> get() = _rootNetworkStatus
 
-    // ---- 表单字段 ----
+    // ---- Form Fields ----
 
-    /** IP 地址输入 */
+    /** IP address input */
     val ipAddress = MutableLiveData("")
 
-    /** 子网掩码输入 */
+    /** Subnet mask input */
     val subnetMask = MutableLiveData("")
 
-    /** 网关输入 */
+    /** Gateway input */
     val gateway = MutableLiveData("")
 
-    /** 主 DNS 输入 */
+    /** Primary DNS input */
     val primaryDns = MutableLiveData("")
 
-    /** 备用 DNS 输入 */
+    /** Secondary DNS input */
     val secondaryDns = MutableLiveData("")
 
-    // ---- 验证状态 ----
+    // ---- Validation State ----
 
     private val _validationErrors = MutableLiveData<Map<Field, String>>(emptyMap())
 
-    /** 各字段的验证错误信息 */
+    /** Validation error messages for each field */
     val validationErrors: LiveData<Map<Field, String>> get() = _validationErrors
 
     private val _isFormValid = MediatorLiveData<Boolean>().apply { value = false }
 
-    /** 表单是否有效（静态模式下所有必填字段非空且格式验证通过） */
+    /** Whether the form is valid (all required fields in static mode are non-empty and correctly formatted) */
     val isFormValid: LiveData<Boolean> get() = _isFormValid
 
-    // ---- 配置结果 ----
+    // ---- Configuration Result ----
 
     private val _configResult = MutableLiveData<ConfigResult>()
 
-    /** 配置应用结果 */
+    /** Result of configuration application */
     val configResult: LiveData<ConfigResult> get() = _configResult
 
     init {
-        // 加载持久化配置
+        // Load persisted configuration
         loadStoredConfiguration()
 
-        // 加载可用以太网接口
+        // Load available Ethernet interfaces
         refreshInterfaces()
 
-        // 监听网络状态变化：自动刷新接口列表、自动选中已连接的接口
+        // Listen for network status changes: refresh interface list, auto-select connected interface
         _isFormValid.addSource(networkStatus) { status ->
-            // 网络状态变化时刷新接口列表
+            // Refresh interface list when network status changes
             refreshInterfaces()
 
-            // 如果有接口连接上了，自动选中该接口
+            // If an interface connects, auto-select it
             if (status != null && status.isConnected && status.interfaceName != null) {
                 _selectedInterface.value = status.interfaceName
             }
@@ -113,7 +113,7 @@ class EthernetConfigViewModel(
             updateFormValidity()
         }
 
-        // 监听表单字段变化，实时更新表单有效性
+        // Listen for form field changes to update form validity in real-time
         val formSources = listOf(ipAddress, subnetMask, gateway, primaryDns, secondaryDns)
         for (source in formSources) {
             _isFormValid.addSource(source) { updateFormValidity() }
@@ -123,29 +123,29 @@ class EthernetConfigViewModel(
     }
 
     /**
-     * 切换配置模式。
+     * Switch configuration mode.
      *
-     * - 切换到 DHCP 时：清空所有手动配置字段
-     * - 切换到 STATIC 时：从当前 NetworkStatus 中读取 DHCP 获取的参数，预填充到对应字段
+     * - When switching to DHCP: Clear all manual configuration fields
+     * - When switching to STATIC: Pre-fill fields with parameters obtained via DHCP from the current NetworkStatus
      *
-     * @param mode 目标配置模式
+     * @param mode Target configuration mode
      */
     fun setConfigMode(mode: ConfigMode) {
         _configMode.value = mode
 
         when (mode) {
             ConfigMode.DHCP -> {
-                // 清空所有手动配置字段
+                // Clear all manual configuration fields
                 ipAddress.value = ""
                 subnetMask.value = ""
                 gateway.value = ""
                 primaryDns.value = ""
                 secondaryDns.value = ""
-                // 清空验证错误
+                // Clear validation errors
                 _validationErrors.value = emptyMap()
             }
             ConfigMode.STATIC -> {
-                // 从当前 NetworkStatus 中预填充 DHCP 获取的参数
+                // Pre-fill parameters obtained via DHCP from current NetworkStatus
                 val status = networkStatus.value
                 if (status != null && status.isConnected) {
                     ipAddress.value = status.currentIpAddress ?: ""
@@ -160,11 +160,11 @@ class EthernetConfigViewModel(
     }
 
     /**
-     * 验证单个字段。
+     * Validate a single field.
      *
-     * @param field 要验证的字段
-     * @param value 字段值
-     * @return 验证结果
+     * @param field Field to validate
+     * @param value Field value
+     * @return Validation result
      */
     fun validateField(field: Field, value: String): ValidationResult {
         val result = when (field) {
@@ -179,7 +179,7 @@ class EthernetConfigViewModel(
             Field.SECONDARY_DNS -> NetworkConfigValidator.validateDnsServer(value)
         }
 
-        // 更新验证错误 map
+        // Update validation errors map
         val currentErrors = _validationErrors.value?.toMutableMap() ?: mutableMapOf()
         when (result) {
             is ValidationResult.Invalid -> currentErrors[field] = result.errorMessage
@@ -192,45 +192,45 @@ class EthernetConfigViewModel(
     }
 
     /**
-     * 选择以太网接口。
+     * Select an Ethernet interface.
      *
-     * @param interfaceName 接口名称（如 "eth0"）
+     * @param interfaceName Interface name (e.g., "eth0")
      */
     fun selectInterface(interfaceName: String) {
         _selectedInterface.value = interfaceName
     }
 
     /**
-     * 刷新可用的以太网接口列表。
-     * 同时通过 root 读取接口状态（不依赖 DHCP）。
+     * Refresh the list of available Ethernet interfaces.
+     * Also reads interface status via root (not dependent on DHCP).
      */
     fun refreshInterfaces() {
         val interfaces = repository.getAvailableInterfaces()
         _availableInterfaces.value = interfaces
-        // 如果当前选中的接口不在列表中，自动选择第一个
+        // If the currently selected interface is not in the list, auto-select the first one
         val current = _selectedInterface.value
         if (interfaces.isNotEmpty() && (current == null || current !in interfaces)) {
             _selectedInterface.value = interfaces[0]
         }
 
-        // 如果系统 NetworkMonitor 没有检测到连接（没有 DHCP），
-        // 用 root 读取接口状态来补充
+        // If the system NetworkMonitor didn't detect a connection (no DHCP),
+        // complement with interface status read via root
         val systemStatus = networkStatus.value
         if (systemStatus == null || !systemStatus.isConnected) {
             val selectedIface = _selectedInterface.value ?: return
             val rootStatus = repository.getInterfaceStatusViaRoot(selectedIface)
             if (rootStatus != null && rootStatus.isConnected) {
-                // 通过 _rootNetworkStatus 通知 UI 更新
+                // Notify UI update via _rootNetworkStatus
                 _rootNetworkStatus.value = rootStatus
             }
         }
     }
 
     /**
-     * 应用当前配置到以太网接口。
+     * Apply the current configuration to the Ethernet interface.
      *
-     * 应用前设置 configResult 为 Loading，
-     * 成功时设置为 Success，失败时设置为 Failure。
+     * Sets configResult to Loading before application,
+     * Success on success, and Failure on failure.
      */
     fun applyConfiguration() {
         val mode = _configMode.value ?: ConfigMode.DHCP
@@ -251,13 +251,13 @@ class EthernetConfigViewModel(
         if (result.isSuccess) {
             _configResult.value = ConfigResult.Success
         } else {
-            val reason = result.exceptionOrNull()?.message ?: "未知错误"
+            val reason = result.exceptionOrNull()?.message ?: "Unknown error"
             _configResult.value = ConfigResult.Failure(reason)
         }
     }
 
     /**
-     * 从持久化存储加载配置，恢复上次保存的状态。
+     * Load configuration from persistent storage to restore the last saved state.
      */
     private fun loadStoredConfiguration() {
         val stored = repository.getStoredConfiguration() ?: return
@@ -271,10 +271,10 @@ class EthernetConfigViewModel(
     }
 
     /**
-     * 更新表单有效性。
+     * Update form validity.
      *
-     * DHCP 模式下表单始终有效。
-     * STATIC 模式下，所有必填字段（IP、掩码、网关、主 DNS）非空且无验证错误时为有效。
+     * Form is always valid in DHCP mode.
+     * In STATIC mode, it is valid if all required fields (IP, mask, gateway, primary DNS) are non-empty and have no validation errors.
      */
     private fun updateFormValidity() {
         val mode = _configMode.value
@@ -288,13 +288,13 @@ class EthernetConfigViewModel(
         val gw = gateway.value ?: ""
         val dns = primaryDns.value ?: ""
 
-        // 所有必填字段非空
+        // All required fields non-empty
         val allFilled = ip.isNotEmpty() && mask.isNotEmpty() && gw.isNotEmpty() && dns.isNotEmpty()
 
-        // 无验证错误
+        // No validation errors
         val noErrors = _validationErrors.value?.isEmpty() ?: true
 
-        // 各必填字段格式验证通过
+        // Each required field's format validation passes
         val ipValid = NetworkConfigValidator.validateIpAddress(ip) is ValidationResult.Valid
         val maskValid = NetworkConfigValidator.validateSubnetMask(mask) is ValidationResult.Valid
         val gwValid = NetworkConfigValidator.validateGateway(gw, ip, mask).let {
@@ -306,10 +306,10 @@ class EthernetConfigViewModel(
     }
 
     /**
-     * ViewModelProvider.Factory，用于创建 EthernetConfigViewModel 实例。
+     * ViewModelProvider.Factory for creating EthernetConfigViewModel instances.
      *
-     * @param application Android Application 实例
-     * @param repository 数据仓库
+     * @param application Android Application instance
+     * @param repository Data repository
      */
     class Factory(
         private val application: Application,

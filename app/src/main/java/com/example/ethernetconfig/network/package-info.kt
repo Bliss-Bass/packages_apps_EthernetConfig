@@ -1,5 +1,5 @@
 /**
- * 网络层：封装 Android 网络 API 调用。
- * 如 EthernetManagerWrapper（反射调用 EthernetManager）和 NetworkMonitor（网络状态监听）。
+ * Network layer: wraps Android network API calls.
+ * Includes EthernetManagerWrapper (reflection calls to EthernetManager) and NetworkMonitor (network status monitoring).
  */
 package com.example.ethernetconfig.network

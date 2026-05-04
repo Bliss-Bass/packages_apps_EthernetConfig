@@ -1,7 +1,7 @@
 package com.example.ethernetconfig.model
 
 /**
- * 表单字段枚举，标识静态 IP 配置表单中的各个输入字段。
+ * Form field enum, identifying various input fields in the static IP configuration form.
  */
 enum class Field {
     IP_ADDRESS,

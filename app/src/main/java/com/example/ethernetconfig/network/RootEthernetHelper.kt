@@ -4,17 +4,17 @@ import android.content.Context
 import android.util.Log
 
 /**
- * 通过 root 权限以 system 身份调用 EthernetManager Java API。
+ * Calls EthernetManager Java API with system identity via root privileges.
  *
- * 原理：将配置参数传给一个 shell 脚本，该脚本用 app_process 以 root 身份
- * 运行我们 app 的 dex 代码，从而获得调用 EthernetManager 的权限。
+ * Principle: Passes configuration parameters to a shell script, which uses app_process
+ * to run our app's dex code with root identity, thereby obtaining the permission to call EthernetManager.
  */
 object RootEthernetHelper {
 
     private const val TAG = "RootEthernetHelper"
 
     /**
-     * 通过 root 以 system 身份调用 EthernetManager 设置静态 IP。
+     * Calls EthernetManager to set a static IP with system identity via root.
      */
     fun setStaticIp(
         context: Context,
@@ -26,10 +26,10 @@ object RootEthernetHelper {
         dns2: String
     ): Result<Unit> {
         return try {
-            // 获取我们 app 的 APK 路径作为 classpath
+            // Get our app's APK path as the classpath
             val apkPath = context.packageCodePath
 
-            // 构造 app_process 命令，以 root 身份运行 EthernetConfigurator
+            // Construct the app_process command to run EthernetConfigurator as root
             val args = listOf(
                 "STATIC", interfaceName, ip, prefixLength.toString(),
                 gateway.ifEmpty { "none" },
@@ -55,7 +55,7 @@ object RootEthernetHelper {
     }
 
     /**
-     * 通过 root 以 system 身份调用 EthernetManager 设置 DHCP。
+     * Calls EthernetManager to set DHCP with system identity via root.
      */
     fun setDhcp(
         context: Context,

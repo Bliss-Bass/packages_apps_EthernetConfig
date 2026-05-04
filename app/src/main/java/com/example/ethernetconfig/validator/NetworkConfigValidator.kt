@@ -3,89 +3,90 @@ package com.example.ethernetconfig.validator
 import com.example.ethernetconfig.model.ValidationResult
 
 /**
- * 网络参数验证工具类（单例）。
- * 负责 IPv4 地址、子网掩码、网关和 DNS 的格式验证。
+ * Network parameter validation utility class (singleton).
+ * Responsible for format validation of IPv4 addresses, subnet masks, gateways, and DNS.
  */
 object NetworkConfigValidator {
 
     /**
-     * 验证 IPv4 地址格式。
-     * 有效格式：四组 0-255 的十进制数字，以点号分隔（如 192.168.1.100）。
+     * Validate IPv4 address format.
+     * Valid format: four groups of decimal numbers from 0-255, separated by dots (e.g., 192.168.1.100).
      *
-     * @param ip 待验证的 IP 地址字符串
-     * @return ValidationResult.Valid 或 ValidationResult.Invalid
+     * @param ip The IP address string to validate
+     * @return ValidationResult.Valid or ValidationResult.Invalid
      */
     fun validateIpAddress(ip: String): ValidationResult {
         return if (isValidIpv4(ip)) {
             ValidationResult.Valid
         } else {
-            ValidationResult.Invalid("请输入有效的 IPv4 地址")
+            ValidationResult.Invalid("Please enter a valid IPv4 address")
         }
     }
 
     /**
-     * 验证 DNS 服务器地址格式，复用 IPv4 验证逻辑。
+     * Validate DNS server address format, reuses IPv4 validation logic.
      *
-     * @param dns 待验证的 DNS 服务器地址字符串
-     * @return ValidationResult.Valid 或 ValidationResult.Invalid
+     * @param dns The DNS server address string to validate
+     * @return ValidationResult.Valid or ValidationResult.Invalid
      */
     fun validateDnsServer(dns: String): ValidationResult {
         return if (isValidIpv4(dns)) {
             ValidationResult.Valid
         } else {
-            ValidationResult.Invalid("请输入有效的 DNS 服务器地址")
+            ValidationResult.Invalid("Please enter a valid DNS server address")
         }
     }
 
     /**
-     * 验证子网掩码格式。
-     * 有效子网掩码：连续的高位 1 和低位 0 组成的 32 位二进制数对应的点分十进制表示。
-     * 有效值示例：255.255.255.0、255.255.0.0、255.0.0.0、0.0.0.0、255.255.255.255
+     * Validate subnet mask format.
+     * Valid subnet mask: dotted-decimal representation of a 32-bit binary number with continuous high-order 1s and low-order 0s.
+     * Valid examples: 255.255.255.0, 255.255.0.0, 255.0.0.0, 0.0.0.0, 255.255.255.255
      *
-     * @param mask 待验证的子网掩码字符串
-     * @return ValidationResult.Valid 或 ValidationResult.Invalid
+     * @param mask The subnet mask string to validate
+     * @return ValidationResult.Valid or ValidationResult.Invalid
      */
     fun validateSubnetMask(mask: String): ValidationResult {
         return if (isValidSubnetMask(mask)) {
             ValidationResult.Valid
         } else {
-            ValidationResult.Invalid("请输入有效的子网掩码")
+            ValidationResult.Invalid("Please enter a valid subnet mask")
         }
     }
 
     /**
-     * 检查字符串是否为有效的子网掩码。
-     * 有效条件：首先是有效的 IPv4 格式，然后转换为 32 位二进制后，
-     * 必须是连续的高位 1 后跟连续的低位 0（如 11111111.11111111.11110000.00000000）。
+     * Check if the string is a valid subnet mask.
+     * Valid condition: must be a valid IPv4 format, and when converted to 32-bit binary,
+     * it must be continuous high-order 1s followed by continuous low-order 0s
+     * (e.g., 11111111.11111111.11110000.00000000).
      */
     fun isValidSubnetMask(mask: String): Boolean {
-        // 首先必须是有效的 IPv4 格式
+        // Must be a valid IPv4 format first
         if (!isValidIpv4(mask)) return false
 
         val parts = mask.split(".")
-        // 将四个 octet 组合成一个 32 位整数
+        // Combine four octets into one 32-bit long
         val bits = parts.fold(0L) { acc, part ->
             (acc shl 8) or part.toLong()
         }
 
-        // 特殊情况：全 0（0.0.0.0）是有效的子网掩码（前缀长度 0）
+        // Special case: all zeros (0.0.0.0) is a valid subnet mask (prefix length 0)
         if (bits == 0L) return true
 
-        // 取反后加 1，如果结果是 2 的幂次，则说明原始值是连续 1 后跟连续 0
-        // 例如：11111111.11110000.00000000.00000000 取反后为 00000000.00001111.11111111.11111111
-        // 加 1 后为 00000000.00010000.00000000.00000000，是 2 的幂次
+        // Invert and add 1; if the result is a power of 2, the original value was continuous 1s followed by 0s.
+        // Example: 11111111.11110000.00000000.00000000 inverted is 00000000.00001111.11111111.11111111
+        // Adding 1 gives 00000000.00010000.00000000.00000000, which is a power of 2.
         val inverted = bits.inv() and 0xFFFFFFFFL
         return (inverted and (inverted + 1)) == 0L
     }
 
     /**
-     * 检查网关是否在 IP 地址和子网掩码定义的子网范围内。
-     * 判断条件：(gateway & mask) == (ip & mask)
+     * Check if the gateway is within the subnet range defined by the IP address and subnet mask.
+     * Condition: (gateway & mask) == (ip & mask)
      *
-     * @param gateway 网关地址
-     * @param ip IP 地址
-     * @param mask 子网掩码
-     * @return true 如果网关在子网范围内
+     * @param gateway Gateway address
+     * @param ip IP address
+     * @param mask Subnet mask
+     * @return true if the gateway is within the subnet range
      */
     fun isGatewayInSubnet(gateway: String, ip: String, mask: String): Boolean {
         if (!isValidIpv4(gateway) || !isValidIpv4(ip) || !isValidIpv4(mask)) return false
@@ -98,28 +99,28 @@ object NetworkConfigValidator {
     }
 
     /**
-     * 验证网关地址：格式验证 + 子网范围检查。
-     * - 格式无效返回 Invalid
-     * - 格式有效但不在子网内返回 Warning
-     * - 格式有效且在子网内返回 Valid
+     * Validate gateway address: format validation + subnet range check.
+     * - Returns Invalid if the format is invalid.
+     * - Returns Warning if the format is valid but not within the subnet.
+     * - Returns Valid if the format is valid and within the subnet.
      *
-     * @param gateway 网关地址
-     * @param ip IP 地址（用于子网范围检查）
-     * @param mask 子网掩码（用于子网范围检查）
+     * @param gateway Gateway address
+     * @param ip IP address (used for subnet range check)
+     * @param mask Subnet mask (used for subnet range check)
      * @return ValidationResult
      */
     fun validateGateway(gateway: String, ip: String, mask: String): ValidationResult {
         if (!isValidIpv4(gateway)) {
-            return ValidationResult.Invalid("请输入有效的 IPv4 地址")
+            return ValidationResult.Invalid("Please enter a valid IPv4 address")
         }
         if (isValidIpv4(ip) && isValidSubnetMask(mask) && !isGatewayInSubnet(gateway, ip, mask)) {
-            return ValidationResult.Warning("网关不在子网范围内")
+            return ValidationResult.Warning("Gateway is not within the subnet range")
         }
         return ValidationResult.Valid
     }
 
     /**
-     * 将点分十进制 IPv4 地址转换为 Long 值。
+     * Convert dotted-decimal IPv4 address to a Long value.
      */
     private fun ipToLong(ip: String): Long {
         return ip.split(".").fold(0L) { acc, part ->
@@ -128,22 +129,22 @@ object NetworkConfigValidator {
     }
 
     /**
-     * 检查字符串是否为有效的 IPv4 地址。
-     * 有效条件：恰好四组以点号分隔的十进制数字，每组值在 0-255 范围内，
-     * 且不包含前导零（除了单独的 "0"）。
+     * Check if the string is a valid IPv4 address.
+     * Valid condition: exactly four groups of decimal numbers separated by dots, each group
+     * value within 0-255 range, and no leading zeros (except for "0" itself).
      */
     private fun isValidIpv4(ip: String): Boolean {
         val parts = ip.split(".")
         if (parts.size != 4) return false
 
         return parts.all { part ->
-            // 不能为空
+            // Cannot be empty
             if (part.isEmpty()) return@all false
-            // 不能包含非数字字符
+            // Cannot contain non-digit characters
             if (!part.all { it.isDigit() }) return@all false
-            // 不能有前导零（"0" 本身除外）
+            // No leading zeros (except for "0" itself)
             if (part.length > 1 && part[0] == '0') return@all false
-            // 值必须在 0-255 范围内
+            // Value must be within 0-255 range
             val value = part.toIntOrNull() ?: return@all false
             value in 0..255
         }

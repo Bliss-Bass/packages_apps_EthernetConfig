@@ -1,14 +1,14 @@
 package com.example.ethernetconfig.model
 
 /**
- * 网络配置数据类，包含完整的网络参数配置信息。
+ * Network configuration data class, containing complete network parameter configuration information.
  *
- * @param mode 配置模式（DHCP 或 STATIC）
- * @param ipAddress IP 地址（IPv4 格式，如 192.168.1.100）
- * @param subnetMask 子网掩码（如 255.255.255.0）
- * @param gateway 网关地址
- * @param primaryDns 主 DNS 服务器地址
- * @param secondaryDns 备用 DNS 服务器地址
+ * @param mode Configuration mode (DHCP or STATIC)
+ * @param ipAddress IP address (IPv4 format, e.g., 192.168.1.100)
+ * @param subnetMask Subnet mask (e.g., 255.255.255.0)
+ * @param gateway Gateway address
+ * @param primaryDns Primary DNS server address
+ * @param secondaryDns Secondary DNS server address
  */
 data class NetworkConfiguration(
     val mode: ConfigMode,

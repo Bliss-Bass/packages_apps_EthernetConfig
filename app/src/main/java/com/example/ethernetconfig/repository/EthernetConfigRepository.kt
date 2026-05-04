@@ -9,14 +9,14 @@ import com.example.ethernetconfig.network.NetworkMonitor
 import com.example.ethernetconfig.storage.ConfigStorage
 
 /**
- * 数据仓库，协调 EthernetManagerWrapper、NetworkMonitor 和 ConfigStorage 三个数据源。
+ * Data repository, coordinates three data sources: EthernetManagerWrapper, NetworkMonitor, and ConfigStorage.
  *
- * 负责获取当前网络配置、观察网络状态、读取持久化配置，
- * 以及应用新配置（含回滚和 DHCP 兜底逻辑）。
+ * Responsible for obtaining the current network configuration, observing network status, reading persisted configuration,
+ * and applying new configurations (including rollback and DHCP fallback logic).
  *
- * @param ethernetManager 以太网管理器封装，用于读取和应用以太网配置
- * @param networkMonitor 网络状态监听器，用于观察以太网连接状态
- * @param configStorage 配置持久化存储，用于保存和加载网络配置
+ * @param ethernetManager Ethernet manager wrapper, used to read and apply Ethernet configurations
+ * @param networkMonitor Network status monitor, used to observe Ethernet connection status
+ * @param configStorage Configuration persistence storage, used to save and load network configurations
  */
 class EthernetConfigRepository(
     private val ethernetManager: EthernetManagerWrapper,
@@ -25,12 +25,12 @@ class EthernetConfigRepository(
 ) {
 
     /**
-     * 获取当前以太网配置。
+     * Get the current Ethernet configuration.
      *
-     * 从 EthernetManagerWrapper 读取当前生效的配置。
-     * 如果 EthernetManager 不可用或读取失败，返回默认的 DHCP 配置。
+     * Reads the current active configuration from EthernetManagerWrapper.
+     * If EthernetManager is unavailable or reading fails, returns the default DHCP configuration.
      *
-     * @return 当前网络配置
+     * @return Current network configuration
      */
     fun getCurrentConfiguration(): NetworkConfiguration {
         return ethernetManager.getConfiguration()
@@ -38,74 +38,74 @@ class EthernetConfigRepository(
     }
 
     /**
-     * 观察以太网网络状态变化。
+     * Observe Ethernet network status changes.
      *
-     * 代理 NetworkMonitor 的状态流，返回可观察的 LiveData。
+     * Proxies the status stream from NetworkMonitor and returns observable LiveData.
      *
-     * @return LiveData<NetworkStatus> 可观察的网络状态
+     * @return LiveData<NetworkStatus> Observable network status
      */
     fun observeNetworkStatus(): LiveData<NetworkStatus> {
         return networkMonitor.startMonitoring()
     }
 
     /**
-     * 获取持久化存储中保存的网络配置。
+     * Get the network configuration saved in persistent storage.
      *
-     * 从 ConfigStorage 读取之前保存的配置。
+     * Reads the previously saved configuration from ConfigStorage.
      *
-     * @return 已保存的网络配置，如果没有保存过配置则返回 null
+     * @return Saved network configuration, or null if no configuration has been saved
      */
     fun getStoredConfiguration(): NetworkConfiguration? {
         return configStorage.loadConfiguration()
     }
 
     /**
-     * 通过 root 读取指定接口的网络状态（不依赖 DHCP）。
+     * Read the network status of a specified interface via root (independent of DHCP).
      */
     fun getInterfaceStatusViaRoot(interfaceName: String): NetworkStatus? {
         return ethernetManager.getInterfaceStatusViaRoot(interfaceName)
     }
 
     /**
-     * 获取所有可用的以太网接口名称列表。
+     * Get a list of all available Ethernet interface names.
      *
-     * @return 以太网接口名称列表（如 ["eth0", "eth1"]）
+     * @return List of Ethernet interface names (e.g., ["eth0", "eth1"])
      */
     fun getAvailableInterfaces(): List<String> {
         return ethernetManager.getAvailableInterfaces()
     }
 
     /**
-     * 应用网络配置到以太网接口。
+     * Apply network configuration to the Ethernet interface.
      *
-     * 执行流程：
-     * 1. 保存当前有效配置快照（用于失败回滚）
-     * 2. 调用 EthernetManagerWrapper 应用新配置
-     * 3. 成功时通过 ConfigStorage 持久化新配置
-     * 4. 失败时使用快照恢复之前的配置
-     * 5. 如果恢复也失败，切换到 DHCP 模式作为最终兜底方案
+     * Execution flow:
+     * 1. Save a snapshot of the current valid configuration (for failure rollback)
+     * 2. Call EthernetManagerWrapper to apply the new configuration
+     * 3. On success, persist the new configuration via ConfigStorage
+     * 4. On failure, use the snapshot to restore the previous configuration
+     * 5. If restoration also fails, switch to DHCP mode as the final fallback scheme
      *
-     * @param config 要应用的网络配置
-     * @return 成功返回 Result.success，失败返回包含异常信息的 Result.failure
+     * @param config Network configuration to apply
+     * @return Result.success on success, Result.failure with exception on failure
      */
     fun applyConfiguration(config: NetworkConfiguration): Result<Unit> {
-        // 1. 保存当前有效配置快照
+        // 1. Save snapshot of current valid configuration
         val snapshot = ethernetManager.getConfiguration()
 
-        // 2. 应用新配置
+        // 2. Apply new configuration
         val applyResult = if (config.mode == ConfigMode.DHCP) {
             ethernetManager.setDhcpMode()
         } else {
             ethernetManager.setConfiguration(config)
         }
 
-        // 3. 成功时持久化新配置
+        // 3. Persist new configuration on success
         if (applyResult.isSuccess) {
             configStorage.saveConfiguration(config)
             return Result.success(Unit)
         }
 
-        // 4. 失败时使用快照回滚
+        // 4. Use snapshot to rollback on failure
         val applyError = applyResult.exceptionOrNull()
             ?: Exception("Configuration apply failed")
 
@@ -121,7 +121,7 @@ class EthernetConfigRepository(
             }
         }
 
-        // 5. 回滚也失败（或无快照），切换到 DHCP 模式兜底
+        // 5. Rollback also failed (or no snapshot), switch to DHCP mode as fallback
         ethernetManager.setDhcpMode()
 
         return Result.failure(applyError)

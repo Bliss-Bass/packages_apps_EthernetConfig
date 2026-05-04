@@ -14,13 +14,13 @@ import com.example.ethernetconfig.model.NetworkStatus
 import java.net.Inet4Address
 
 /**
- * 网络状态监听器，使用 ConnectivityManager 监听以太网连接状态变化。
+ * Network status monitor, uses ConnectivityManager to monitor Ethernet connection status changes.
  *
- * 通过 NetworkCapabilities.TRANSPORT_ETHERNET 过滤以太网事件，
- * 处理 onAvailable、onLost、onCapabilitiesChanged、onLinkPropertiesChanged 回调，
- * 并通过 LiveData 向上层提供响应式的网络状态更新。
+ * Filters Ethernet events using NetworkCapabilities.TRANSPORT_ETHERNET,
+ * handles onAvailable, onLost, onCapabilitiesChanged, and onLinkPropertiesChanged callbacks,
+ * and provides reactive network status updates to the upper layer via LiveData.
  *
- * @param context 应用上下文，用于获取 ConnectivityManager
+ * @param context Application context, used to obtain ConnectivityManager
  */
 class NetworkMonitor(private val context: Context) {
 
@@ -81,12 +81,12 @@ class NetworkMonitor(private val context: Context) {
     }
 
     /**
-     * 开始监听以太网网络状态变化。
+     * Start monitoring Ethernet network status changes.
      *
-     * 使用 ConnectivityManager.registerNetworkCallback 注册回调，
-     * 通过 TRANSPORT_ETHERNET 过滤仅监听以太网事件。
+     * Registers a callback using ConnectivityManager.registerNetworkCallback,
+     * filtering by TRANSPORT_ETHERNET to listen only for Ethernet events.
      *
-     * @return LiveData<NetworkStatus> 可观察的网络状态
+     * @return LiveData<NetworkStatus> Observable network status
      */
     fun startMonitoring(): LiveData<NetworkStatus> {
         if (!isMonitoring) {
@@ -100,7 +100,7 @@ class NetworkMonitor(private val context: Context) {
     }
 
     /**
-     * 停止监听以太网网络状态变化，注销回调。
+     * Stop monitoring Ethernet network status changes and unregister the callback.
      */
     fun stopMonitoring() {
         if (isMonitoring) {
@@ -110,9 +110,9 @@ class NetworkMonitor(private val context: Context) {
     }
 
     /**
-     * 获取当前以太网网络状态的快照。
+     * Get a snapshot of the current Ethernet network status.
      *
-     * @return 当前的 NetworkStatus
+     * @return Current NetworkStatus
      */
     fun getCurrentStatus(): NetworkStatus {
         return _networkStatus.value ?: NetworkStatus(
@@ -126,8 +126,8 @@ class NetworkMonitor(private val context: Context) {
     }
 
     /**
-     * 根据当前网络更新网络状态。从 ConnectivityManager 获取 LinkProperties
-     * 并解析 IP 地址、子网掩码、网关和 DNS 信息。
+     * Update network status based on the current network. Obtains LinkProperties from ConnectivityManager
+     * and parses IP address, subnet mask, gateway, and DNS information.
      */
     private fun updateNetworkStatus(network: Network) {
         val linkProperties = connectivityManager.getLinkProperties(network)
@@ -148,13 +148,13 @@ class NetworkMonitor(private val context: Context) {
     }
 
     /**
-     * 从 LinkProperties 解析网络参数并更新 NetworkStatus。
+     * Parse network parameters from LinkProperties and update NetworkStatus.
      *
-     * 解析内容包括：
-     * - IPv4 地址和前缀长度（转换为子网掩码）
-     * - 网关地址（取第一个 IPv4 网关）
-     * - DNS 服务器列表（仅 IPv4）
-     * - 配置模式推断（有 LinkAddress 视为已配置，通过 DHCP 服务器信息判断模式）
+     * Parsing includes:
+     * - IPv4 address and prefix length (converted to subnet mask)
+     * - Gateway address (the first IPv4 gateway)
+     * - DNS server list (IPv4 only)
+     * - Configuration mode inference (LinkAddress present is considered configured, mode determined by DHCP server info)
      */
     private fun updateNetworkStatusFromLinkProperties(linkProperties: LinkProperties) {
         val ipv4Address = linkProperties.linkAddresses.firstOrNull { linkAddress ->
@@ -190,12 +190,12 @@ class NetworkMonitor(private val context: Context) {
     }
 
     /**
-     * 推断当前网络配置模式。
+     * Infer the current network configuration mode.
      *
-     * 在 API 30+ 上通过检查 LinkProperties 中的 DHCP 服务器地址来判断：
-     * 如果存在 DHCP 服务器地址，则为 DHCP 模式；否则为 STATIC 模式。
-     * 在 API 30 以下，无法可靠区分模式，返回 null。
-     * 如果没有 IPv4 地址信息，返回 null。
+     * On API 30+, it is determined by checking the DHCP server address in LinkProperties:
+     * if a DHCP server address exists, it is in DHCP mode; otherwise, it is in STATIC mode.
+     * Below API 30, the mode cannot be reliably distinguished, so null is returned.
+     * If there is no IPv4 address information, null is returned.
      */
     private fun inferConfigMode(linkProperties: LinkProperties): ConfigMode? {
         val hasIpv4 = linkProperties.linkAddresses.any { it.address is Inet4Address }
@@ -206,17 +206,17 @@ class NetworkMonitor(private val context: Context) {
             return if (dhcpServer != null) ConfigMode.DHCP else ConfigMode.STATIC
         }
 
-        // API < 30: dhcpServerAddress 不可用，无法可靠推断模式
+        // API < 30: dhcpServerAddress is unavailable, mode cannot be reliably inferred
         return null
     }
 
     /**
-     * 将前缀长度转换为点分十进制子网掩码。
+     * Convert prefix length to dotted decimal subnet mask.
      *
-     * 例如：24 -> "255.255.255.0"，16 -> "255.255.0.0"
+     * Example: 24 -> "255.255.255.0", 16 -> "255.255.0.0"
      *
-     * @param prefixLength 前缀长度（0-32）
-     * @return 点分十进制子网掩码字符串
+     * @param prefixLength Prefix length (0-32)
+     * @return Dotted decimal subnet mask string
      */
     private fun prefixLengthToSubnetMask(prefixLength: Int): String {
         val mask = if (prefixLength == 0) {

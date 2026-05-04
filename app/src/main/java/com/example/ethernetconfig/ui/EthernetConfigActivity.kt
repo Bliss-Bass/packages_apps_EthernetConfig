@@ -33,10 +33,10 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 
 /**
- * 以太网配置主界面 Activity。
+ * Main Ethernet configuration activity.
  *
- * 负责 UI 展示和用户交互，通过 ViewModel 管理状态。
- * 包含网络模式切换、静态 IP 配置表单、网络状态显示面板和配置应用功能。
+ * Responsible for UI display and user interaction, managing state via ViewModel.
+ * Includes network mode switching, static IP configuration form, network status display panel, and configuration application functionality.
  */
 class EthernetConfigActivity : AppCompatActivity() {
 
@@ -85,7 +85,7 @@ class EthernetConfigActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_ethernet_config)
 
-        // --- Dependency injection (Task 10.1) ---
+        // --- Dependency injection ---
         val ethernetManager = EthernetManagerWrapper(applicationContext)
         networkMonitor = NetworkMonitor(applicationContext)
         val configStorage = ConfigStorage(applicationContext)
@@ -103,7 +103,7 @@ class EthernetConfigActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        // Manage NetworkMonitor lifecycle (Task 10.1)
+        // Manage NetworkMonitor lifecycle
         networkMonitor.stopMonitoring()
     }
 
@@ -148,7 +148,7 @@ class EthernetConfigActivity : AppCompatActivity() {
             viewModel.refreshInterfaces()
         }
 
-        // 用户手动输入或选择后更新 ViewModel
+        // Update ViewModel after manual user input or selection
         actvInterfaceName.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -160,12 +160,12 @@ class EthernetConfigActivity : AppCompatActivity() {
             }
         })
 
-        // 观察可用接口列表，更新下拉建议
+        // Observe available interfaces list, update dropdown suggestions
         viewModel.availableInterfaces.observe(this) { interfaces ->
             val adapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, interfaces)
             actvInterfaceName.setAdapter(adapter)
 
-            // 如果当前输入为空或默认值，且有枚举到接口，自动填入第一个
+            // If current input is empty or default, and interfaces are enumerated, automatically fill the first one
             val current = actvInterfaceName.text.toString().trim()
             if (interfaces.isNotEmpty() && (current.isEmpty() || current == "eth0")) {
                 val selected = viewModel.selectedInterface.value ?: interfaces[0]
@@ -176,7 +176,7 @@ class EthernetConfigActivity : AppCompatActivity() {
         }
     }
 
-    // ---- Mode switch (Task 9.2) ----
+    // ---- Mode switch ----
 
     private fun setupModeSwitch() {
         radioGroupMode.setOnCheckedChangeListener { _, checkedId ->
@@ -187,7 +187,7 @@ class EthernetConfigActivity : AppCompatActivity() {
         }
     }
 
-    // ---- Form input listeners with real-time validation (Task 9.2) ----
+    // ---- Form input listeners with real-time validation ----
 
     private fun setupFormInputListeners() {
         addFieldWatcher(etIpAddress, Field.IP_ADDRESS)
@@ -220,7 +220,7 @@ class EthernetConfigActivity : AppCompatActivity() {
         })
     }
 
-    // ---- Apply button (Task 9.2 / 9.3) ----
+    // ---- Apply button ----
 
     private fun setupApplyButton() {
         btnApplyConfig.setOnClickListener {
@@ -239,7 +239,7 @@ class EthernetConfigActivity : AppCompatActivity() {
         }
     }
 
-    // ---- Observe ViewModel (Tasks 9.2 + 9.3) ----
+    // ---- Observe ViewModel ----
 
     private fun observeViewModel() {
         // Observe config mode
@@ -259,7 +259,7 @@ class EthernetConfigActivity : AppCompatActivity() {
             syncFormFields()
         }
 
-        // Observe validation errors (Task 9.2)
+        // Observe validation errors
         viewModel.validationErrors.observe(this) { errors ->
             tilIpAddress.error = errors[Field.IP_ADDRESS]
             tilSubnetMask.error = errors[Field.SUBNET_MASK]
@@ -268,12 +268,12 @@ class EthernetConfigActivity : AppCompatActivity() {
             tilSecondaryDns.error = errors[Field.SECONDARY_DNS]
         }
 
-        // Observe form validity (Task 9.2)
+        // Observe form validity
         viewModel.isFormValid.observe(this) { isValid ->
             btnApplyConfig.isEnabled = isValid == true
         }
 
-        // Observe config result (Task 9.3)
+        // Observe config result
         viewModel.configResult.observe(this) { result ->
             when (result) {
                 is ConfigResult.Loading -> {
@@ -294,12 +294,12 @@ class EthernetConfigActivity : AppCompatActivity() {
             }
         }
 
-        // Observe network status (Task 9.3)
+        // Observe network status
         viewModel.networkStatus.observe(this) { status ->
             updateNetworkStatusPanel(status)
             updateConfigEnabledState(status)
 
-            // 连接上后自动更新接口名输入框
+            // Automatically update interface name input box after connecting
             if (status != null && status.isConnected && status.interfaceName != null) {
                 val current = actvInterfaceName.text.toString().trim()
                 if (current != status.interfaceName) {
@@ -308,16 +308,16 @@ class EthernetConfigActivity : AppCompatActivity() {
             }
         }
 
-        // 观察 root 读取的网络状态（补充系统无法检测的情况，如无 DHCP）
+        // Observe network status read by root (complements cases the system cannot detect, like no DHCP)
         viewModel.rootNetworkStatus.observe(this) { status ->
-            // 只在系统 NetworkMonitor 没检测到时使用 root 状态
+            // Use root status only when system NetworkMonitor hasn't detected it
             val systemStatus = viewModel.networkStatus.value
             if (systemStatus == null || !systemStatus.isConnected) {
                 updateNetworkStatusPanel(status)
             }
         }
 
-        // 观察选中接口变化，同步到输入框
+        // Observe selected interface changes, sync to input box
         viewModel.selectedInterface.observe(this) { name ->
             if (name != null && name != actvInterfaceName.text.toString().trim()) {
                 actvInterfaceName.setText(name, false)
@@ -337,7 +337,7 @@ class EthernetConfigActivity : AppCompatActivity() {
         suppressTextWatchers = false
     }
 
-    // ---- Network status panel update (Task 9.3) ----
+    // ---- Network status panel update ----
 
     private fun updateNetworkStatusPanel(status: NetworkStatus?) {
         if (status == null) return
@@ -386,16 +386,16 @@ class EthernetConfigActivity : AppCompatActivity() {
         }
     }
 
-    // ---- Disable config when network not connected (Task 9.2) ----
+    // ---- Disable config when network not connected ----
 
     private fun updateConfigEnabledState(status: NetworkStatus?) {
-        // 所有控件始终可用 — 用户可以在未连接时预设 DHCP 或静态 IP 配置
-        // 插上网线后配置自动生效
+        // All controls are always available — users can preset DHCP or static IP configuration when not connected
+        // The configuration takes effect automatically after the cable is plugged in
         val formValid = viewModel.isFormValid.value == true
         btnApplyConfig.isEnabled = formValid
     }
 
-    // ---- Dialogs (Task 9.3) ----
+    // ---- Dialogs ----
 
     private fun showErrorDialog(reason: String) {
         AlertDialog.Builder(this)

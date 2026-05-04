@@ -1,5 +1,5 @@
 /**
- * 存储层：负责配置的持久化存储。
- * 如 ConfigStorage，使用 SharedPreferences 保存和加载网络配置。
+ * Storage layer: responsible for persistent storage of configurations.
+ * Such as ConfigStorage, which uses SharedPreferences to save and load network configurations.
  */
 package com.example.ethernetconfig.storage
