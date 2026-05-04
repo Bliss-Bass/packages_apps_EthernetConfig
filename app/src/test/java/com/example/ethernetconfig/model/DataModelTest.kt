@@ -111,16 +111,16 @@ class DataModelTest {
 
     @Test
     fun `ValidationResult Invalid carries error message`() {
-        val result = ValidationResult.Invalid("请输入有效的 IPv4 地址")
+        val result = ValidationResult.Invalid("Please enter a valid IPv4 address")
         assertTrue(result is ValidationResult.Invalid)
-        assertEquals("请输入有效的 IPv4 地址", result.errorMessage)
+        assertEquals("Please enter a valid IPv4 address", (result as ValidationResult.Invalid).errorMessage)
     }
 
     @Test
     fun `ValidationResult Warning carries warning message`() {
-        val result = ValidationResult.Warning("网关不在子网范围内")
+        val result = ValidationResult.Warning("Gateway is not within the subnet range")
         assertTrue(result is ValidationResult.Warning)
-        assertEquals("网关不在子网范围内", result.warningMessage)
+        assertEquals("Gateway is not within the subnet range", (result as ValidationResult.Warning).warningMessage)
     }
 
     @Test
@@ -131,9 +131,9 @@ class DataModelTest {
 
     @Test
     fun `ConfigResult Failure carries reason`() {
-        val result = ConfigResult.Failure("权限不足")
+        val result = ConfigResult.Failure("Insufficient permissions")
         assertTrue(result is ConfigResult.Failure)
-        assertEquals("权限不足", result.reason)
+        assertEquals("Insufficient permissions", (result as ConfigResult.Failure).reason)
     }
 
     @Test

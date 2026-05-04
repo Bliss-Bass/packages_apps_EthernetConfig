@@ -18,20 +18,20 @@ import io.mockk.every
 import io.mockk.mockk
 
 /**
- * Feature: android-ethernet-config, Property 4 & 5: ViewModel 模式切换属性测试
+ * Feature: android-ethernet-config, Property 4 & 5: ViewModel Mode Switch Property Tests
  *
- * 属性 4：切换到 DHCP 模式清除静态参数
+ * Property 4: Switching to DHCP mode clears static parameters
  * Validates: Requirements 1.4
  *
- * 属性 5：切换到 STATIC 模式预填充 DHCP 参数
+ * Property 5: Switching to STATIC mode pre-fills DHCP parameters
  * Validates: Requirements 1.5
  */
 class ViewModelModeSwitchPropertyTest : FunSpec({
 
     tags(
         Tag("Feature: android-ethernet-config"),
-        Tag("Property 4: 切换到 DHCP 模式清除静态参数"),
-        Tag("Property 5: 切换到 STATIC 模式预填充 DHCP 参数")
+        Tag("Property 4: Switching to DHCP mode clears static parameters"),
+        Tag("Property 5: Switching to STATIC mode pre-fills DHCP parameters")
     )
 
     // Use InstantTaskExecutorRule to make LiveData work synchronously in tests.
@@ -57,15 +57,15 @@ class ViewModelModeSwitchPropertyTest : FunSpec({
 
     // --- Generators ---
 
-    /** 有效 IPv4 octet: 0-255 */
+    /** Valid IPv4 octet: 0-255 */
     val validOctet: Arb<Int> = Arb.int(0..255)
 
-    /** 有效 IPv4 地址生成器 */
+    /** Valid IPv4 address generator */
     val validIpv4: Arb<String> = Arb.bind(validOctet, validOctet, validOctet, validOctet) { a, b, c, d ->
         "$a.$b.$c.$d"
     }
 
-    /** 有效 STATIC 模式 NetworkConfiguration 生成器（用于属性 4） */
+    /** Valid STATIC mode NetworkConfiguration generator (for Property 4) */
     val staticConfigArb: Arb<NetworkConfiguration> = arbitrary {
         NetworkConfiguration(
             mode = ConfigMode.STATIC,
@@ -77,7 +77,7 @@ class ViewModelModeSwitchPropertyTest : FunSpec({
         )
     }
 
-    /** 有效 DHCP 已连接 NetworkStatus 生成器（用于属性 5） */
+    /** Valid DHCP connected NetworkStatus generator (for Property 5) */
     val dhcpConnectedStatusArb: Arb<NetworkStatus> = arbitrary {
         NetworkStatus(
             isConnected = true,
@@ -101,22 +101,23 @@ class ViewModelModeSwitchPropertyTest : FunSpec({
         storedConfig: NetworkConfiguration? = null
     ): EthernetConfigViewModel {
         val application = mockk<Application>(relaxed = true)
-        val repository = mockk<EthernetConfigRepository>()
+        val repository = mockk<EthernetConfigRepository>(relaxed = true)
 
         every { repository.observeNetworkStatus() } returns networkStatusLiveData
         every { repository.getStoredConfiguration() } returns storedConfig
         every { repository.getAvailableInterfaces() } returns emptyList()
+        every { repository.getInterfaceStatusViaRoot(any()) } returns null
 
         return EthernetConfigViewModel(application, repository)
     }
 
-    // --- Property 4: 切换到 DHCP 模式清除静态参数 ---
+    // --- Property 4: Switching to DHCP mode clears static parameters ---
 
     /**
      * **Validates: Requirements 1.4**
      *
-     * 对任意有效的 STATIC 模式配置，当执行 setConfigMode(DHCP) 后，
-     * ViewModel 中的所有手动配置字段应被清空。
+     * For any valid STATIC mode configuration, when setConfigMode(DHCP) is executed,
+     * all manual configuration fields in the ViewModel should be cleared.
      */
     test("Property 4: setConfigMode(DHCP) clears all static configuration fields") {
         checkAll(minIterations, staticConfigArb) { config ->
@@ -142,13 +143,13 @@ class ViewModelModeSwitchPropertyTest : FunSpec({
         }
     }
 
-    // --- Property 5: 切换到 STATIC 模式预填充 DHCP 参数 ---
+    // --- Property 5: Switching to STATIC mode pre-fills DHCP parameters ---
 
     /**
      * **Validates: Requirements 1.5**
      *
-     * 对任意 NetworkStatus（处于已连接的 DHCP 模式），当执行 setConfigMode(STATIC) 后，
-     * ViewModel 中的配置字段应包含 NetworkStatus 中对应的当前参数值。
+     * For any NetworkStatus (in connected DHCP mode), when setConfigMode(STATIC) is executed,
+     * the configuration fields in the ViewModel should contain the corresponding current parameter values from the NetworkStatus.
      */
     test("Property 5: setConfigMode(STATIC) prefills fields from DHCP NetworkStatus") {
         checkAll(minIterations, dhcpConnectedStatusArb) { status ->
