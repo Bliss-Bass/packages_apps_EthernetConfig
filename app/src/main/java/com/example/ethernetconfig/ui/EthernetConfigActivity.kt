@@ -117,35 +117,35 @@ class EthernetConfigActivity : AppCompatActivity() {
     // ---- View binding ----
 
     private fun bindViews() {
-        radioGroupMode = findViewById(R.id.radioGroupMode)
-        radioDhcp = findViewById(R.id.radioDhcp)
-        radioStatic = findViewById(R.id.radioStatic)
+        radioGroupMode = findViewById(R.id.radioGroupMode)!!
+        radioDhcp = findViewById(R.id.radioDhcp)!!
+        radioStatic = findViewById(R.id.radioStatic)!!
 
-        actvInterfaceName = findViewById(R.id.actvInterfaceName)
-        btnRefreshInterfaces = findViewById(R.id.btnRefreshInterfaces)
+        actvInterfaceName = findViewById(R.id.actvInterfaceName)!!
+        btnRefreshInterfaces = findViewById(R.id.btnRefreshInterfaces)!!
 
-        cardStaticConfig = findViewById(R.id.cardStaticConfig)
-        tilIpAddress = findViewById(R.id.tilIpAddress)
-        tilSubnetMask = findViewById(R.id.tilSubnetMask)
-        tilGateway = findViewById(R.id.tilGateway)
-        tilPrimaryDns = findViewById(R.id.tilPrimaryDns)
-        tilSecondaryDns = findViewById(R.id.tilSecondaryDns)
-        etIpAddress = findViewById(R.id.etIpAddress)
-        etSubnetMask = findViewById(R.id.etSubnetMask)
-        etGateway = findViewById(R.id.etGateway)
-        etPrimaryDns = findViewById(R.id.etPrimaryDns)
-        etSecondaryDns = findViewById(R.id.etSecondaryDns)
+        cardStaticConfig = findViewById(R.id.cardStaticConfig)!!
+        tilIpAddress = findViewById(R.id.tilIpAddress)!!
+        tilSubnetMask = findViewById(R.id.tilSubnetMask)!!
+        tilGateway = findViewById(R.id.tilGateway)!!
+        tilPrimaryDns = findViewById(R.id.tilPrimaryDns)!!
+        tilSecondaryDns = findViewById(R.id.tilSecondaryDns)!!
+        etIpAddress = findViewById(R.id.etIpAddress)!!
+        etSubnetMask = findViewById(R.id.etSubnetMask)!!
+        etGateway = findViewById(R.id.etGateway)!!
+        etPrimaryDns = findViewById(R.id.etPrimaryDns)!!
+        etSecondaryDns = findViewById(R.id.etSecondaryDns)!!
 
-        btnApplyConfig = findViewById(R.id.btnApplyConfig)
-        progressIndicator = findViewById(R.id.progressIndicator)
+        btnApplyConfig = findViewById(R.id.btnApplyConfig)!!
+        progressIndicator = findViewById(R.id.progressIndicator)!!
 
-        viewConnectionIndicator = findViewById(R.id.viewConnectionIndicator)
-        tvConnectionStatus = findViewById(R.id.tvConnectionStatus)
-        tvCurrentMode = findViewById(R.id.tvCurrentMode)
-        tvCurrentIp = findViewById(R.id.tvCurrentIp)
-        tvCurrentMask = findViewById(R.id.tvCurrentMask)
-        tvCurrentGateway = findViewById(R.id.tvCurrentGateway)
-        tvCurrentDns = findViewById(R.id.tvCurrentDns)
+        viewConnectionIndicator = findViewById(R.id.viewConnectionIndicator)!!
+        tvConnectionStatus = findViewById(R.id.tvConnectionStatus)!!
+        tvCurrentMode = findViewById(R.id.tvCurrentMode)!!
+        tvCurrentIp = findViewById(R.id.tvCurrentIp)!!
+        tvCurrentMask = findViewById(R.id.tvCurrentMask)!!
+        tvCurrentGateway = findViewById(R.id.tvCurrentGateway)!!
+        tvCurrentDns = findViewById(R.id.tvCurrentDns)!!
     }
 
     // ---- Interface selector ----
