@@ -2,6 +2,7 @@ package com.example.ethernetconfig.network
 
 import android.content.Context
 import android.util.Log
+import com.example.ethernetconfig.util.OperationOutcome
 
 /**
  * Calls EthernetManager Java API with system identity via root privileges.
@@ -24,7 +25,7 @@ object RootEthernetHelper {
         gateway: String,
         dns1: String,
         dns2: String
-    ): Result<Unit> {
+    ): OperationOutcome {
         return try {
             // Get our app's APK path as the classpath
             val apkPath = context.packageCodePath
@@ -44,13 +45,13 @@ object RootEthernetHelper {
             Log.i(TAG, "EthernetConfigurator output: $output")
 
             if (output.contains("SUCCESS")) {
-                Result.success(Unit)
+                OperationOutcome.Success
             } else {
-                Result.failure(RuntimeException(output.ifEmpty { "Unknown error from EthernetConfigurator" }))
+                OperationOutcome.Failure(RuntimeException(output.ifEmpty { "Unknown error from EthernetConfigurator" }))
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to set static IP via app_process", e)
-            Result.failure(e)
+            OperationOutcome.Failure(e)
         }
     }
 
@@ -60,7 +61,7 @@ object RootEthernetHelper {
     fun setDhcp(
         context: Context,
         interfaceName: String
-    ): Result<Unit> {
+    ): OperationOutcome {
         return try {
             val apkPath = context.packageCodePath
             val cmd = "CLASSPATH=$apkPath app_process / com.example.ethernetconfig.network.EthernetConfigurator DHCP $interfaceName"
@@ -70,13 +71,13 @@ object RootEthernetHelper {
             Log.i(TAG, "EthernetConfigurator output: $output")
 
             if (output.contains("SUCCESS")) {
-                Result.success(Unit)
+                OperationOutcome.Success
             } else {
-                Result.failure(RuntimeException(output.ifEmpty { "Unknown error from EthernetConfigurator" }))
+                OperationOutcome.Failure(RuntimeException(output.ifEmpty { "Unknown error from EthernetConfigurator" }))
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to set DHCP via app_process", e)
-            Result.failure(e)
+            OperationOutcome.Failure(e)
         }
     }
 

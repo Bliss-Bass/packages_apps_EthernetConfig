@@ -14,6 +14,7 @@ import com.example.ethernetconfig.model.NetworkStatus
 import com.example.ethernetconfig.model.ValidationResult
 import com.example.ethernetconfig.repository.EthernetConfigRepository
 import com.example.ethernetconfig.validator.NetworkConfigValidator
+import com.example.ethernetconfig.util.OperationOutcome
 
 /**
  * Ethernet configuration ViewModel, manages UI state and business logic.
@@ -248,10 +249,10 @@ class EthernetConfigViewModel(
         _configResult.value = ConfigResult.Loading
 
         val result = repository.applyConfiguration(config)
-        if (result.isSuccess) {
+        if (result is OperationOutcome.Success) {
             _configResult.value = ConfigResult.Success
-        } else {
-            val reason = result.exceptionOrNull()?.message ?: "Unknown error"
+        } else if (result is OperationOutcome.Failure) {
+            val reason = result.throwable.message ?: "Unknown error"
             _configResult.value = ConfigResult.Failure(reason)
         }
     }

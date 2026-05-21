@@ -5,6 +5,7 @@ import android.util.Log
 import com.example.ethernetconfig.model.ConfigMode
 import com.example.ethernetconfig.model.NetworkConfiguration
 import com.example.ethernetconfig.model.NetworkStatus
+import com.example.ethernetconfig.util.OperationOutcome
 import java.net.InetAddress
 import java.lang.reflect.Method
 
@@ -169,7 +170,7 @@ class EthernetManagerWrapper(private val context: Context) {
     /**
      * Apply static IP configuration to the Ethernet interface (default interface).
      */
-    fun setConfiguration(config: NetworkConfiguration): Result<Unit> {
+    fun setConfiguration(config: NetworkConfiguration): OperationOutcome {
         val iface = config.interfaceName.takeIf { it.isNotEmpty() } ?: "eth0"
         return setConfiguration(config, iface)
     }
@@ -177,7 +178,7 @@ class EthernetManagerWrapper(private val context: Context) {
     /**
      * Switch the Ethernet interface to DHCP mode (default interface).
      */
-    fun setDhcpMode(): Result<Unit> {
+    fun setDhcpMode(): OperationOutcome {
         return setDhcpMode("eth0")
     }
 
@@ -247,7 +248,7 @@ class EthernetManagerWrapper(private val context: Context) {
             regex.findAll(output)
                 .map { it.groupValues[1] }
                 .filter { name ->
-                    val lower = name.lowercase()
+                    val lower = name.toLowerCase()
                     lower.startsWith("eth") || lower.startsWith("en") || lower.startsWith("usb")
                 }
                 .toList()
@@ -274,7 +275,7 @@ class EthernetManagerWrapper(private val context: Context) {
             regex.findAll(output)
                 .map { it.groupValues[1] }
                 .filter { name ->
-                    val lower = name.lowercase()
+                    val lower = name.toLowerCase()
                     lower.startsWith("eth") || lower.startsWith("en") || lower.startsWith("usb")
                 }
                 .toList()
@@ -292,7 +293,7 @@ class EthernetManagerWrapper(private val context: Context) {
                 netDir.listFiles()
                     ?.map { it.name }
                     ?.filter { name ->
-                        val lower = name.lowercase()
+                        val lower = name.toLowerCase()
                         lower.startsWith("eth") || lower.startsWith("en") || lower.startsWith("usb")
                     }
                     ?.filter { name ->
@@ -318,7 +319,7 @@ class EthernetManagerWrapper(private val context: Context) {
         return try {
             java.net.NetworkInterface.getNetworkInterfaces()?.toList()
                 ?.filter { iface ->
-                    val name = iface.name.lowercase()
+                    val name = iface.name.toLowerCase()
                     !iface.isLoopback && !iface.isVirtual &&
                     (name.startsWith("eth") || name.startsWith("en") || name.startsWith("usb"))
                 }
@@ -337,7 +338,7 @@ class EthernetManagerWrapper(private val context: Context) {
      * @param interfaceName Target interface name (e.g., "eth0")
      * @return Result.success on success, Result.failure with exception on failure
      */
-    fun setConfiguration(config: NetworkConfiguration, interfaceName: String): Result<Unit> {
+    fun setConfiguration(config: NetworkConfiguration, interfaceName: String): OperationOutcome {
         // Option 1: Configure via root + ip command (most reliable)
         if (hasRootAccess()) {
             return setConfigurationViaRoot(config, interfaceName)
@@ -345,7 +346,7 @@ class EthernetManagerWrapper(private val context: Context) {
 
         // Option 2: Via EthernetManager API/reflection
         val manager = ethernetManager
-            ?: return Result.failure(IllegalStateException("EthernetManager is not available and no root access"))
+            ?: return OperationOutcome.Failure(IllegalStateException("EthernetManager is not available and no root access"))
         return try {
             val ipConfiguration = buildStaticIpConfiguration(config)
 
@@ -372,7 +373,7 @@ class EthernetManagerWrapper(private val context: Context) {
                     // Using synchronous way: pass null callback, use try-catch to capture
                     updateMethod.invoke(manager, interfaceName, request,
                         context.mainExecutor, null)
-                    return Result.success(Unit)
+                    return OperationOutcome.Success
                 } catch (e: Exception) {
                     Log.d(TAG, "updateConfiguration failed: ${e.message}, trying setConfiguration")
                 }
@@ -396,10 +397,10 @@ class EthernetManagerWrapper(private val context: Context) {
                 setConfigMethod.isAccessible = true
                 setConfigMethod.invoke(manager, ipConfiguration)
             }
-            Result.success(Unit)
+            OperationOutcome.Success
         } catch (e: Exception) {
             Log.e(TAG, "Failed to set ethernet configuration on $interfaceName", e)
-            Result.failure(e)
+            OperationOutcome.Failure(e)
         }
     }
 
@@ -409,7 +410,7 @@ class EthernetManagerWrapper(private val context: Context) {
      * @param interfaceName Target interface name (e.g., "eth0")
      * @return Result.success on success, Result.failure with exception on failure
      */
-    fun setDhcpMode(interfaceName: String): Result<Unit> {
+    fun setDhcpMode(interfaceName: String): OperationOutcome {
         // Option 1: Via root + dhcpcd/ip command
         if (hasRootAccess()) {
             return setDhcpViaRoot(interfaceName)
@@ -417,7 +418,7 @@ class EthernetManagerWrapper(private val context: Context) {
 
         // Option 2: Via EthernetManager API/reflection
         val manager = ethernetManager
-            ?: return Result.failure(IllegalStateException("EthernetManager is not available and no root access"))
+            ?: return OperationOutcome.Failure(IllegalStateException("EthernetManager is not available and no root access"))
         return try {
             val ipConfiguration = buildDhcpIpConfiguration()
 
@@ -443,7 +444,7 @@ class EthernetManagerWrapper(private val context: Context) {
                     )
                     updateMethod.invoke(manager, interfaceName, request,
                         context.mainExecutor, null)
-                    return Result.success(Unit)
+                    return OperationOutcome.Success
                 } catch (e: Exception) {
                     Log.d(TAG, "updateConfiguration DHCP failed: ${e.message}, trying setConfiguration")
                 }
@@ -467,10 +468,10 @@ class EthernetManagerWrapper(private val context: Context) {
                 setConfigMethod.isAccessible = true
                 setConfigMethod.invoke(manager, ipConfiguration)
             }
-            Result.success(Unit)
+            OperationOutcome.Success
         } catch (e: Exception) {
             Log.e(TAG, "Failed to set DHCP mode on $interfaceName", e)
-            Result.failure(e)
+            OperationOutcome.Failure(e)
         }
     }
 
@@ -912,7 +913,7 @@ class EthernetManagerWrapper(private val context: Context) {
      * Configure static IP using ip command via root privileges.
      * Also write configuration via settings so that the system EthernetService knows it's in static mode.
      */
-    private fun setConfigurationViaRoot(config: NetworkConfiguration, interfaceName: String): Result<Unit> {
+    private fun setConfigurationViaRoot(config: NetworkConfiguration, interfaceName: String): OperationOutcome {
         val prefixLength = subnetMaskToPrefixLength(config.subnetMask)
         return RootEthernetHelper.setStaticIp(
             context = context,
@@ -925,7 +926,7 @@ class EthernetManagerWrapper(private val context: Context) {
         )
     }
 
-    private fun setDhcpViaRoot(interfaceName: String): Result<Unit> {
+    private fun setDhcpViaRoot(interfaceName: String): OperationOutcome {
         return RootEthernetHelper.setDhcp(context, interfaceName)
     }
 

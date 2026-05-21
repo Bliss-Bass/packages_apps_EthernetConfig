@@ -7,6 +7,7 @@ import com.example.ethernetconfig.model.NetworkStatus
 import com.example.ethernetconfig.network.EthernetManagerWrapper
 import com.example.ethernetconfig.network.NetworkMonitor
 import com.example.ethernetconfig.storage.ConfigStorage
+import com.example.ethernetconfig.util.OperationOutcome
 
 /**
  * Data repository, coordinates three data sources: EthernetManagerWrapper, NetworkMonitor, and ConfigStorage.
@@ -86,9 +87,9 @@ class EthernetConfigRepository(
      * 5. If restoration also fails, switch to DHCP mode as the final fallback scheme
      *
      * @param config Network configuration to apply
-     * @return Result.success on success, Result.failure with exception on failure
+     * @return OperationOutcome.Success on success, OperationOutcome.Failure with exception on failure
      */
-    fun applyConfiguration(config: NetworkConfiguration): Result<Unit> {
+    fun applyConfiguration(config: NetworkConfiguration): OperationOutcome {
         // 1. Save snapshot of current valid configuration
         val snapshot = ethernetManager.getConfiguration()
 
@@ -100,14 +101,14 @@ class EthernetConfigRepository(
         }
 
         // 3. Persist new configuration on success
-        if (applyResult.isSuccess) {
+        if (applyResult is OperationOutcome.Success) {
             configStorage.saveConfiguration(config)
-            return Result.success(Unit)
+            return OperationOutcome.Success
         }
 
         // 4. Use snapshot to rollback on failure
-        val applyError = applyResult.exceptionOrNull()
-            ?: Exception("Configuration apply failed")
+        val applyError = (applyResult as? OperationOutcome.Failure)?.throwable
+            ?: RuntimeException("Configuration apply failed")
 
         if (snapshot != null) {
             val rollbackResult = if (snapshot.mode == ConfigMode.DHCP) {
@@ -116,14 +117,14 @@ class EthernetConfigRepository(
                 ethernetManager.setConfiguration(snapshot)
             }
 
-            if (rollbackResult.isSuccess) {
-                return Result.failure(applyError)
+            if (rollbackResult is OperationOutcome.Success) {
+                return OperationOutcome.Failure(applyError)
             }
         }
 
         // 5. Rollback also failed (or no snapshot), switch to DHCP mode as fallback
         ethernetManager.setDhcpMode()
 
-        return Result.failure(applyError)
+        return OperationOutcome.Failure(applyError)
     }
 }
