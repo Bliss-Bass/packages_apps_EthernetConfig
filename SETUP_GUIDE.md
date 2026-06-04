@@ -1,216 +1,306 @@
-# Android 以太网配置工具 - 部署指南
+# Ethernet Config — Setup Guide
 
-## 概述
+Ethernet Config is a **privileged system application** for managing wired Ethernet on Android. It provides a Material UI for DHCP and static IP setup, persists settings across reboots, and exposes a **Bliss-compatible AIDL API** (`org.blissos.ethernet`) so other authorized apps can configure interfaces programmatically.
 
-本工具用于在 Android 设备上配置以太网（有线网卡）的 IP 和 DNS 参数。
-支持 DHCP 自动获取和静态 IP 手动配置两种模式。
-
-**适用设备**: Alldocube iPlay 70 mini Pro (T813, MT6877, Android 15)
-**前置条件**: 设备需要 Root (Magisk) + USB 以太网适配器
-
----
-
-## 一、环境准备
-
-### 1.1 所需工具
-
-| 工具 | 用途 | 获取方式 |
-|------|------|----------|
-| ADB | 设备调试通信 | Android SDK Platform Tools |
-| Fastboot | 刷入 boot 镜像 | 同上 |
-| Magisk APK | Root 工具 | github.com/topjohnwu/Magisk |
-| 官方固件包 | 提取 init_boot.img | alldocube.com/en/software/16064 |
-
-### 1.2 设备设置
-
-1. 设置 → 关于平板 → 连点版本号 7 次 → 开启开发者选项
-2. 设置 → 开发者选项 → 开启 **USB 调试**
-3. 设置 → 开发者选项 → 开启 **OEM 解锁**
+| | |
+|---|---|
+| **Package** | `com.example.ethernetconfig` |
+| **Shared UID** | `android.uid.system` (platform-signed builds only) |
+| **Min SDK** | 24 (Android 7.0) |
+| **Target SDK** | 34 |
+| **AIDL service** | `blissethernet` (see [docs/AIDL_INTERFACE.md](docs/AIDL_INTERFACE.md)) |
 
 ---
 
-## 二、Root 流程 (Magisk)
+## What this app does
 
-### 2.1 解锁 Bootloader
+- **Multiple Ethernet interfaces** — discover `eth0`, `eth1`, USB adapters, etc.; refresh and select per interface.
+- **DHCP and static IP** — IP, subnet mask, gateway, primary/secondary DNS with validation and rollback on failure.
+- **Live status** — link state, current addresses, and mode via `ConnectivityManager` and root-assisted reads where needed.
+- **Bliss-compatible AIDL** — same `IBlissEthernet` contract as [Bliss Ethernet Manager](https://docs.blisscolabs.dev/applications/blissethernetmanager/); `adb shell service call blissethernet` works the same way.
+- **Configuration storage** — last applied settings saved in app storage.
+
+On recent Android versions (especially **Android 13+**), applying Ethernet settings through the normal app sandbox is unreliable. This project is designed as a **system / priv-app** with optional **Magisk root** fallback (`app_process` + `EthernetConfigurator`) when platform APIs are still blocked.
+
+---
+
+## Requirements
+
+### Full system app (recommended for production)
+
+- App built with **platform certificate** and installed on **`system_ext`** (or `system`) as a **privileged** app.
+- Priv-app permission whitelist installed (see `magisk-module/system/etc/permissions/privapp-permissions-ethernetconfig.xml`).
+- Permissions used: `CONNECTIVITY_INTERNAL`, `MANAGE_ETHERNET_NETWORKS`, `WRITE_SECURE_SETTINGS`.
+
+### Magisk / root fallback (development & aftermarket devices)
+
+- **Magisk** (or equivalent root) for `su` and `app_process` elevation.
+- USB or built-in Ethernet adapter.
+- User grants **root** when the app applies configuration (Magisk superuser prompt).
+
+### Host machine (build & deploy)
+
+| Tool | Purpose |
+|------|---------|
+| **JDK 17** | Gradle builds |
+| **Android SDK** | `compileSdk 34`, platform tools |
+| **ADB / Fastboot** | Install, debug, unlock (device-specific) |
+| **Gradle** | `./gradlew assembleDebug` |
+
+---
+
+## Build from source
+
+### Debug APK (Gradle)
 
 ```bash
-# 确认设备连接
-adb devices
-
-# 重启到 fastboot
-adb reboot bootloader
-
-# 等待 15 秒后确认 fastboot 连接
-fastboot devices
-
-# 解锁 bootloader (会清除所有数据!)
-fastboot flashing unlock
-
-# 确认解锁状态
-fastboot getvar unlocked
-# 应显示: unlocked: yes
-
-# 重启回系统
-fastboot reboot
+git clone https://github.com/crazylin/android-ethernet-config.git
+cd android-ethernet-config
+chmod +x gradlew
+./gradlew assembleDebug
 ```
 
-> **注意**: 解锁后需要重新完成初始设置，重新开启 USB 调试和 OEM 解锁。
+Output: `app/build/outputs/apk/debug/app-debug.apk`
 
-### 2.2 提取并 Patch init_boot.img
+CI builds are published as GitHub Actions artifacts on push to `main` / `master`.
+
+### Unit tests
 
 ```bash
-# 安装 Magisk APK 到设备
-adb install Magisk.apk
-
-# 从官方固件包中找到 init_boot.img，推送到设备
-# 固件包路径: T813_B15_V4.0.35_20260323/T813_B15_V4.0.35_20260323_user/init_boot.img
-adb push init_boot.img /sdcard/Download/init_boot.img
+./gradlew testDebugUnitTest
 ```
 
-在平板上操作:
-1. 打开 Magisk app
-2. 点 **安装** → **选择并修补一个文件**
-3. 选择 Download 文件夹中的 `init_boot.img`
-4. 等待完成，生成 `magisk_patched-xxxxx.img`
+### AOSP / ROM integration
 
-### 2.3 刷入 Patched Boot
+The tree includes `Android.bp` and `ethernet_config.mk` for building inside a Bliss Bass / AOSP tree:
+
+1. Vendor this project under your tree (e.g. `packages/apps/EthernetConfig/`).
+2. Add to your product makefile:
+
+   ```makefile
+   $(call inherit-product, packages/apps/EthernetConfig/ethernet_config.mk)
+   ```
+
+3. Build `EthernetConfig` — Soong module settings:
+   - `platform_apis: true`
+   - `certificate: "platform"`
+   - `privileged: true`
+   - `system_ext_specific: true`
+   - AIDL: `aidl: { local_include_dirs: ["app/src/main/aidl"] }` in `Android.bp` (do not use `export_aidl_headers` on `android_app`; Lineage/A12 Soong rejects it)
+
+4. Ensure `privapp-permissions-ethernetconfig.xml` is copied to  
+   `system_ext/etc/permissions/` (already defined in `ethernet_config.mk`).
+
+This is the **intended production path**: platform-signed APK, system UID, full `EthernetManager` access, and `ServiceManager` registration for `blissethernet`.
+
+---
+
+## Installation
+
+Choose one path. **ROM integration** unlocks the full system app; **Magisk** is common on rooted retail devices but may still depend on root for applying config on Android 15.
+
+### Option A — Privileged app via Magisk module
+
+1. Build the APK (above).
+2. Place it in the module layout:
+
+   ```text
+   magisk-module/system/priv-app/EthernetConfig/EthernetConfig.apk
+   ```
+
+3. Create the module ZIP from the `magisk-module/` directory (APK + `module.prop` + `META-INF/` + `system/etc/permissions/`).
+
+   ```bash
+   cd magisk-module
+   zip -r ../ethernet-config-module.zip .
+   ```
+
+4. Install on device:
+
+   ```bash
+   adb push ethernet-config-module.zip /sdcard/Download/
+   adb shell "su -c 'magisk --install-module /sdcard/Download/ethernet-config-module.zip'"
+   adb reboot
+   ```
+
+The module installs the app under **`/system/priv-app/EthernetConfig/`** and adds the **priv-app permission allowlist**.  
+
+> **Note:** `android:sharedUserId="android.uid.system"` only applies if the APK is signed with the **platform key**. A debug APK in a Magisk module runs as a priv-app but may **not** receive the system UID; configuration then relies on the **root + `app_process`** path in `RootEthernetHelper` / `EthernetConfigurator`.
+
+### Option B — ADB install (quick test only)
 
 ```bash
-# 拉取 patched 文件到电脑
-adb pull /sdcard/Download/magisk_patched-xxxxx.img magisk_patched.img
-
-# 重启到 fastboot
-adb reboot bootloader
-fastboot devices
-
-# 刷入 (设备是 A/B 分区，会自动刷到当前 slot)
-fastboot flash init_boot magisk_patched.img
-
-# 重启
-fastboot reboot
+adb install -r app-debug.apk
 ```
 
-### 2.4 验证 Root
+Useful for UI development. Ethernet changes on Android 15+ usually **fail without root or priv-app + platform sign**. Prefer Option A or C for real configuration.
+
+### Option C — Built into the ROM (production)
+
+Flash a build that includes `EthernetConfig` from `ethernet_config.mk`. No separate install step; the app is a permanent system component.
+
+---
+
+## Device preparation (rooted aftermarket example)
+
+Many testers use a rooted tablet with USB Ethernet (e.g. Alldocube iPlay 70 mini Pro, Android 15). Typical steps:
+
+1. Enable **Developer options** → **USB debugging** (and **OEM unlocking** if you need to unlock the bootloader).
+2. Install **Magisk** (patch `init_boot` / `boot` per device guides).
+3. Verify root:
+
+   ```bash
+   adb shell "su -c id"
+   # uid=0(root) ...
+   ```
+
+4. Install Ethernet Config (Magisk module or ROM build).
+5. Plug in USB Ethernet; confirm an interface appears (`eth0`, etc.).
+
+Bootloader unlock and Magisk patching are **device-specific**; follow your OEM or XDA thread rather than duplicating steps here.
+
+---
+
+## Using the app
+
+1. Open **Ethernet Config** from the launcher.
+2. Select the target interface (dropdown or type e.g. `eth0`); tap **Refresh** if the list is empty.
+3. Choose **DHCP (Auto)** or **Static IP (Manual)**.
+4. For static mode, enter IP, subnet mask, gateway, and DNS (primary required).
+5. Tap **Apply configuration**.
+6. On first apply with root fallback, allow the **Magisk** superuser request.
+7. Check the status panel for link state, mode, IP, mask, gateway, and DNS.
+
+Invalid fields show inline errors; gateway outside the subnet shows a confirmation dialog.
+
+---
+
+## Architecture
+
+### High-level flow
+
+```text
+┌─────────────────────────────────────────────────────────────┐
+│  UI: EthernetConfigActivity  →  EthernetConfigViewModel     │
+│       ↓                                                     │
+│  EthernetConfigRepository                                   │
+│       ↓                                                     │
+│  EthernetManagerWrapper  ──┬──► EthernetManager (reflect) │
+│                            ├──► RootEthernetHelper          │
+│                            │         ↓                      │
+│                            │    app_process +               │
+│                            │    EthernetConfigurator (root) │
+│                            └──► ip / sysfs (read & fallback)│
+└─────────────────────────────────────────────────────────────┘
+         │
+         ▼
+┌─────────────────────────────────────────────────────────────┐
+│  BlissEthernetService  →  ServiceManager "blissethernet"    │
+│  BlissEthernetBinder   →  BlissEthernetController           │
+│  (authorized apps / adb service call)                       │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Key components
+
+| File / module | Role |
+|---------------|------|
+| `EthernetConfigActivity.kt` | Main UI, mode switch, validation display |
+| `EthernetConfigViewModel.kt` | MVVM state, apply/validate logic |
+| `EthernetConfigRepository.kt` | Apply config, rollback, storage coordination |
+| `EthernetManagerWrapper.kt` | EthernetManager reflection, per-interface ops, root reads |
+| `RootEthernetHelper.kt` | Launches `app_process` with APK classpath as root |
+| `EthernetConfigurator.kt` | Standalone entrypoint; calls `IEthernetManager` as root |
+| `NetworkMonitor.kt` | `ConnectivityManager` callbacks for status |
+| `ConfigStorage.kt` | `SharedPreferences` persistence |
+| `BlissEthernetService.kt` | Registers `blissethernet` binder |
+| `docs/AIDL_INTERFACE.md` | Full AIDL + ADB reference |
+
+### Why configuration is hard on Android 15
+
+| Approach | Typical result |
+|----------|----------------|
+| `ip addr add` / `ip route` alone | Overwritten by ConnectivityService / DHCP |
+| `EthernetManager` from normal app | Permission / hidden API blocked |
+| `pm grant` signature permissions | Not grantable to user/debug builds |
+| Legacy `Settings.Global` / `ipconfig.txt` | Ignored on modern builds |
+| **Platform priv-app + `EthernetManager`** | Works when properly signed & whitelisted |
+| **Root `app_process` + `IEthernetManager`** | Reliable fallback on rooted devices |
+
+---
+
+## Third-party integration (AIDL)
+
+Authorized apps use the **`org.blissos.ethernet`** package:
+
+- Java/Kotlin: `BlissEthernetManager.getInstance(context)`
+- Shell: `adb shell service call blissethernet <code> ...`
+- Permission: `org.blissos.ethernet.permission.ACCESS_ETHERNET_MANAGER`  
+  or package allowlist in `app/src/main/res/values/authorized_packages.xml`  
+  (set `bliss_ethernet_allow_all_packages` to `true`, or add `<item>*</item>` to the array, to allow **any** package — see [docs/AIDL_INTERFACE.md](docs/AIDL_INTERFACE.md#allow-all-packages-open-aidl-access))
+
+Complete API, method codes, and examples: **[docs/AIDL_INTERFACE.md](docs/AIDL_INTERFACE.md)**.
+
+Client stub packaging: **[system_libs/README.md](system_libs/README.md)**.
+
+Verify the binder after install:
 
 ```bash
-# 重新开启 USB 调试后
-# 先在设备上打开一次 Magisk app
-# 然后验证:
-adb shell "su -c id"
-# 应显示: uid=0(root) gid=0(root)
+adb shell service list | grep blissethernet
 ```
 
 ---
 
-## 三、安装以太网配置工具
+## Troubleshooting
 
-### 3.1 安装 APK
+### Configuration fails: `su: not found`
 
-```bash
-adb install app-debug.apk
-```
+Magisk is not active or root was denied. Open Magisk, confirm installation, and allow superuser for Ethernet Config.
 
-### 3.2 安装 Magisk 模块 (系统特权应用)
+### Configuration fails: `NoSuchMethodException` / reflection errors
 
-```bash
-# 推送模块 zip 到设备
-adb push ethernet-config-module.zip /sdcard/Download/
+Android API drift on your build. Check `EthernetConfigurator.kt` and `EthernetManagerWrapper.kt` against your `EthernetManager` / `IpConfiguration` APIs.
 
-# 通过 Magisk 命令行安装模块
-adb shell "su -c 'magisk --install-module /sdcard/Download/ethernet-config-module.zip'"
+### Apply succeeds but IP does not change
 
-# 重启生效
-adb reboot
-```
+- Confirm root is granted (Magisk → Superuser).
+- Check logcat / `app_process` output for `SUCCESS`.
+- Ensure the correct interface name is selected.
+- On Android 15, confirm you are not relying on plain `ip` commands without `EthernetManager`.
 
-> **模块作用**: 将 APK 安装到 `/system/priv-app/` 并添加权限白名单。
-> 虽然签名级权限仍无法授予，但 app 通过 root + app_process 方式绕过。
+### No interfaces in the dropdown
 
----
+- Plug in USB Ethernet or enable the onboard port.
+- Tap **Refresh**.
+- Enter the interface name manually (e.g. `eth0`).
+- With root, the app can enumerate via `ip link`; without root, only visible interfaces appear.
 
-## 四、技术架构
+### `blissethernet` service missing
 
-### 4.1 配置原理
+- Start the app once so `EthernetConfigApplication` launches `BlissEthernetService`.
+- ROM builds need **system UID** for `ServiceManager.addService`; debug installs may not register the binder.
 
-Android 15 的以太网配置必须通过 `EthernetManager` Java API，
-`ip` 命令设置的 IP 会被 ConnectivityService 的 DHCP 立即覆盖。
+### `SecurityException` from AIDL client
 
-本工具的解决方案:
+Caller is not authorized. Grant the signature permission (platform sign), add the package to `bliss_ethernet_authorized_packages`, or call from shell/system.
 
-```
-App (普通权限)
-  ↓ 调用
-RootEthernetHelper
-  ↓ 执行 su -c "CLASSPATH=apk app_process / EthernetConfigurator ..."
-EthernetConfigurator (以 root 身份运行的独立 Java 进程)
-  ↓ 通过 ServiceManager.getService("ethernet") 获取 binder
-IEthernetManager
-  ↓ 调用 updateConfiguration(iface, request, executor, callback)
-EthernetService (系统服务)
-  ↓ 真正应用配置
-网络接口 eth0
-```
+### Priv-app install but app crashes on boot
 
-### 4.2 关键文件
-
-| 文件 | 作用 |
-|------|------|
-| `EthernetManagerWrapper.kt` | 主入口，检测 root 后委托给 helper |
-| `RootEthernetHelper.kt` | 构造 app_process 命令并通过 su 执行 |
-| `EthernetConfigurator.kt` | 独立 main() 函数，用纯反射调用 EthernetManager API |
-
-### 4.3 为什么其他方案不行
-
-| 方案 | 结果 | 原因 |
-|------|------|------|
-| `ip addr add` | IP 被秒覆盖 | ConnectivityService 持续监控并重跑 DHCP |
-| `EthernetManager` 反射 | 权限拒绝 | Android 15 APEX 模块，字段私有化 |
-| `IpConfiguration.Builder` | 权限拒绝 | 需要 MANAGE_ETHERNET_NETWORKS 签名级权限 |
-| `pm grant` 权限 | 不可授予 | 签名级权限无法通过 pm grant 授予 |
-| `Settings.Global` | 不生效 | Android 15 不读取这些键 |
-| `/data/misc/ethernet/ipconfig.txt` | 不生效 | Android 15 不使用此文件 |
-| `setprop ctl.restart ethernet` | 权限拒绝 | SELinux 阻止 |
-| `app_process` + root | **成功** | 以 root 身份直接调用系统 binder 接口 |
+Debug APK with `sharedUserId=android.uid.system` will not match the platform cert. Use a **platform-signed** build in the Magisk module, or remove/avoid system UID for debug-only installs (ROM builds only).
 
 ---
 
-## 五、使用说明
+## Repository & CI
 
-1. 插入 USB 以太网适配器
-2. 打开「以太网配置」app
-3. 在接口选择框中确认 `eth0`（或手动输入）
-4. 选择「静态 IP」模式
-5. 填写 IP 地址、子网掩码、网关、DNS
-6. 点击「应用配置」
-7. 首次使用时 Magisk 会弹出 Root 授权请求，点允许
-8. 底部网络状态面板会更新为新的 IP
+- **GitHub:** https://github.com/crazylin/android-ethernet-config  
+- **Workflow:** `.github/workflows/android-build.yml` — `assembleDebug` + unit tests; APK artifact `app-debug`.
 
 ---
 
-## 六、故障排查
+## Related documentation
 
-### 配置失败: "su: not found"
-- Magisk 未正确安装，重新刷入 patched init_boot.img
-
-### 配置失败: "NoSuchMethodException"
-- Android 版本 API 变化，检查 EthernetConfigurator.kt 中的反射方法签名
-
-### 配置成功但 IP 没变
-- 确认 Magisk Root 授权已允许（检查 Magisk → 超级用户 列表）
-- 确认 app_process 命令输出包含 "SUCCESS"
-
-### eth0 不显示
-- 确认 USB 以太网适配器已插入
-- 点击「刷新」按钮
-- 手动输入接口名 `eth0`
-
-### Bootloader 重新锁定
-- 恢复出厂后 OEM 解锁开关会重置
-- 需要重新进系统开启 OEM 解锁，再执行 fastboot flashing unlock
-
----
-
-## 七、项目仓库
-
-- GitHub: https://github.com/crazylin/android-ethernet-config
-- CI/CD: GitHub Actions 自动编译，APK 在 Actions Artifacts 下载
+| Document | Contents |
+|----------|----------|
+| [docs/AIDL_INTERFACE.md](docs/AIDL_INTERFACE.md) | Bliss-compatible AIDL and `service call` reference |
+| [system_libs/README.md](system_libs/README.md) | Client library / stub integration |
+| [.kiro/specs/android-ethernet-config/design.md](.kiro/specs/android-ethernet-config/design.md) | Internal MVVM design (reference) |

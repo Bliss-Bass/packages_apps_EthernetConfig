@@ -47,4 +47,7 @@
     <string name="dialog_btn_ok">OK</string>
     <string name="dialog_btn_cancel">Cancel</string>
     <string name="dialog_btn_continue">Continue</string>
+
+    <string name="bliss_ethernet_permission_label">Access Bliss Ethernet Manager</string>
+    <string name="bliss_ethernet_permission_description">Allows apps to configure Ethernet interfaces through the Bliss-compatible AIDL service.</string>
 </resources>

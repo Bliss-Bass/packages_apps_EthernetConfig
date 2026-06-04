@@ -38,11 +38,17 @@ class EthernetManagerWrapper(private val context: Context) {
      * @return Current network configuration, or null if EthernetManager is unavailable or reading fails
      */
     fun getConfiguration(): NetworkConfiguration? {
-        // Option 1: Via EthernetManager reflection
+        val iface = getAvailableInterfaces().firstOrNull() ?: "eth0"
+        return getConfiguration(iface)
+    }
+
+    /**
+     * Read the current configuration for a specific Ethernet interface.
+     */
+    fun getConfiguration(interfaceName: String): NetworkConfiguration? {
         val manager = ethernetManager
         if (manager != null) {
             try {
-                // Try to find the method directly, fallback to declared method if hidden
                 val getConfigMethod = try {
                     manager.javaClass.getMethod("getConfiguration", String::class.java)
                 } catch (e: NoSuchMethodException) {
@@ -53,27 +59,96 @@ class EthernetManagerWrapper(private val context: Context) {
                     }
                 }
                 getConfigMethod.isAccessible = true
-                // Note: Some versions expect the interface name as a parameter
                 val ipConfiguration = if (getConfigMethod.parameterCount == 1) {
-                    getConfigMethod.invoke(manager, "eth0")
+                    getConfigMethod.invoke(manager, interfaceName)
                 } else {
                     getConfigMethod.invoke(manager)
                 }
-                
+
                 if (ipConfiguration != null) {
-                    return parseIpConfiguration(ipConfiguration)
+                    return parseIpConfiguration(ipConfiguration).copy(interfaceName = interfaceName)
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to get config via EthernetManager", e)
+                Log.w(TAG, "Failed to get config via EthernetManager for $interfaceName", e)
             }
         }
 
-        // Option 2: Read current configuration via root + ip command
         if (hasRootAccess()) {
-            return getConfigurationViaRoot()
+            return getConfigurationViaRoot(interfaceName)
         }
 
         return null
+    }
+
+    /**
+     * Returns whether the given interface is available to the system Ethernet stack.
+     */
+    fun isInterfaceAvailable(iface: String): Boolean {
+        val manager = ethernetManager
+        if (manager != null) {
+            try {
+                val method = manager.javaClass.getMethod("isAvailable", String::class.java)
+                return method.invoke(manager, iface) as? Boolean ?: false
+            } catch (_: Exception) {
+                // Fall through to interface list check
+            }
+        }
+        return getAvailableInterfaces().contains(iface)
+    }
+
+    fun setInterfaceUp(iface: String) {
+        setInterfaceLinkState(iface, up = true)
+    }
+
+    fun setInterfaceDown(iface: String) {
+        setInterfaceLinkState(iface, up = false)
+    }
+
+    fun getEthernetMacAddress(ifname: String): String {
+        try {
+            val addressFile = java.io.File("/sys/class/net/$ifname/address")
+            if (addressFile.canRead()) {
+                return addressFile.readText().trim()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read MAC from sysfs for $ifname", e)
+        }
+
+        return try {
+            val networkInterface = java.net.NetworkInterface.getByName(ifname)
+            networkInterface?.hardwareAddress
+                ?.joinToString(":") { byte -> "%02x".format(byte) }
+                ?: ""
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read MAC via NetworkInterface for $ifname", e)
+            ""
+        }
+    }
+
+    private fun setInterfaceLinkState(iface: String, up: Boolean) {
+        val state = if (up) "up" else "down"
+        if (hasRootAccess()) {
+            execRoot("ip link set $iface $state")
+            return
+        }
+
+        val manager = ethernetManager
+        if (manager != null) {
+            try {
+                val methodName = if (up) "enableEthernet" else "disableEthernet"
+                val method = manager.javaClass.getMethod(methodName, String::class.java)
+                method.invoke(manager, iface)
+                return
+            } catch (e: Exception) {
+                Log.w(TAG, "EthernetManager $state failed for $iface", e)
+            }
+        }
+
+        try {
+            Runtime.getRuntime().exec(arrayOf("ip", "link", "set", iface, state)).waitFor()
+        } catch (e: Exception) {
+            throw IllegalStateException("Failed to set $iface $state", e)
+        }
     }
 
     /**
@@ -129,11 +204,9 @@ class EthernetManagerWrapper(private val context: Context) {
     /**
      * Read the current network configuration via root privileges.
      */
-    private fun getConfigurationViaRoot(): NetworkConfiguration? {
+    private fun getConfigurationViaRoot(interfaceName: String): NetworkConfiguration? {
         return try {
-            // Find the first Ethernet interface
-            val interfaces = getAvailableInterfaces()
-            val iface = interfaces.firstOrNull() ?: return null
+            val iface = interfaceName
 
             val addrOutput = execRoot("ip addr show $iface")
 

@@ -7,6 +7,10 @@ android {
     namespace = "com.example.ethernetconfig"
     compileSdk = 34
 
+    buildFeatures {
+        aidl = true
+    }
+
     defaultConfig {
         applicationId = "com.example.ethernetconfig"
         minSdk = 24

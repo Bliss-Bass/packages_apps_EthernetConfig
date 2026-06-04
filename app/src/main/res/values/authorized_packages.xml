@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      When true, any installed app may call IBlissEthernet (still needs a reachable binder).
+      Prefer false in production; use the package allowlist or signature permission instead.
+    -->
+    <bool name="bliss_ethernet_allow_all_packages">true</bool>
+
+    <!--
+      Per-package allowlist. Ignored when bliss_ethernet_allow_all_packages is true.
+
+      Alternatively, add a single entry "*" (without quotes in comments — the item value is *)
+      to allow all packages without flipping the bool above. Do not combine "*" with other entries.
+    -->
+    <string-array name="bliss_ethernet_authorized_packages" translatable="false">
+        <!-- <item>com.example.myclient</item> -->
+        <!-- <item>*</item> -->
+    </string-array>
+</resources>

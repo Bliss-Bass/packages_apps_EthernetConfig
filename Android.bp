@@ -3,7 +3,12 @@ android_app {
     srcs: [
         "app/src/main/java/**/*.kt",
         "app/src/main/java/**/*.java",
+        "app/src/main/aidl/**/*.aidl",
     ],
+    // android_app only supports local_include_dirs (not export_aidl_headers).
+    aidl: {
+        local_include_dirs: ["app/src/main/aidl"],
+    },
     resource_dirs: ["app/src/main/res"],
     manifest: "app/src/main/AndroidManifest.xml",
 
