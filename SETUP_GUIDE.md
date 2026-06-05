@@ -195,6 +195,7 @@ Invalid fields show inline errors; gateway outside the subnet shows a confirmati
          │
          ▼
 ┌─────────────────────────────────────────────────────────────┐
+│  BlissEthernetBootReceiver  →  BlissEthernetService (boot)  │
 │  BlissEthernetService  →  ServiceManager "blissethernet"    │
 │  BlissEthernetBinder   →  BlissEthernetController           │
 │  (authorized apps / adb service call)                       │
@@ -213,6 +214,7 @@ Invalid fields show inline errors; gateway outside the subnet shows a confirmati
 | `EthernetConfigurator.kt` | Standalone entrypoint; calls `IEthernetManager` as root |
 | `NetworkMonitor.kt` | `ConnectivityManager` callbacks for status |
 | `ConfigStorage.kt` | `SharedPreferences` persistence |
+| `BlissEthernetBootReceiver.kt` | Starts AIDL service on `BOOT_COMPLETED` |
 | `BlissEthernetService.kt` | Registers `blissethernet` binder |
 | `docs/AIDL_INTERFACE.md` | Full AIDL + ADB reference |
 
@@ -277,7 +279,7 @@ Android API drift on your build. Check `EthernetConfigurator.kt` and `EthernetMa
 
 ### `blissethernet` service missing
 
-- Start the app once so `EthernetConfigApplication` launches `BlissEthernetService`.
+- Reboot after install so `BlissEthernetBootReceiver` can start `BlissEthernetService` and register `blissethernet`.
 - ROM builds need **system UID** for `ServiceManager.addService`; debug installs may not register the binder.
 
 ### `SecurityException` from AIDL client

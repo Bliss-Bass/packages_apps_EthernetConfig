@@ -11,13 +11,23 @@ import android.util.Log
  */
 class BlissEthernetService : Service() {
 
-    private val binder = BlissEthernetBinder(this)
+    private lateinit var binder: BlissEthernetBinder
 
-    override fun onBind(intent: Intent?): IBinder = binder
+    override fun onBind(intent: Intent?): IBinder {
+        if (!::binder.isInitialized) {
+            binder = BlissEthernetBinder(this)
+        }
+        return binder
+    }
 
     override fun onCreate() {
         super.onCreate()
+        binder = BlissEthernetBinder(this)
         BlissEthernetServiceRegistrar.register(SERVICE_NAME, binder)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        return START_STICKY
     }
 
     override fun onDestroy() {

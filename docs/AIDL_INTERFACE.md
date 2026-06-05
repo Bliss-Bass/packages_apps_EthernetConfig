@@ -9,7 +9,7 @@ The service registers a system binder named **`blissethernet`**, which powers bo
 ## Prerequisites
 
 - **Ethernet Config** installed and running (typically as a privileged/system app).
-- The `blissethernet` service registered in `ServiceManager` (started automatically when the app process starts).
+- The `blissethernet` service registered in `ServiceManager` (started automatically at boot via `BlissEthernetBootReceiver`).
 - For third-party apps: caller must be **authorized** (see [Authorization](#authorization)).
 
 ---
@@ -297,7 +297,7 @@ adb shell service call blissethernet 12 s16 eth0 s16 192.168.1.1
 adb shell service list | grep blissethernet
 ```
 
-If the service is missing, open the Ethernet Config app once (or ensure the priv-app module is installed) so `BlissEthernetService` can register the binder.
+If the service is missing, reboot the device (or run `adb shell am startservice -n com.example.ethernetconfig/.aidl.BlissEthernetService`) so `BlissEthernetBootReceiver` / `BlissEthernetService` can register the binder.
 
 ---
 
@@ -309,7 +309,7 @@ If the service is missing, open the Ethernet Config app once (or ensure the priv
 | `BlissEthernetBinder` | `IBlissEthernet.Stub` + authorization |
 | `BlissEthernetController` | Maps AIDL to `EthernetManagerWrapper` |
 | `BlissEthernetManager` | Client singleton (`getService("blissethernet")`) |
-| `EthernetConfigApplication` | Starts `BlissEthernetService` on app launch |
+| `BlissEthernetBootReceiver` | Starts `BlissEthernetService` on `BOOT_COMPLETED` |
 
 Underlying configuration uses `EthernetManager` (reflection), root `app_process`, or `ip` commands depending on device capabilities—see [SETUP_GUIDE.md](../SETUP_GUIDE.md).
 
