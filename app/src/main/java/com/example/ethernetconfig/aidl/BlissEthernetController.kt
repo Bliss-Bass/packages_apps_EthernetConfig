@@ -15,18 +15,36 @@ import org.blissos.ethernet.IBlissEthernetServiceListener
  */
 class BlissEthernetController(context: Context) {
 
-    private val ethernetManager = EthernetManagerWrapper(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val ethernetManager = EthernetManagerWrapper(appContext)
     private val repository = EthernetConfigRepository(
         ethernetManager = ethernetManager,
-        networkMonitor = com.example.ethernetconfig.network.NetworkMonitor(context.applicationContext),
-        configStorage = ConfigStorage(context.applicationContext)
+        networkMonitor = com.example.ethernetconfig.network.NetworkMonitor(appContext),
+        configStorage = ConfigStorage(appContext)
+    )
+
+    private val availabilityMonitor = BlissEthernetAvailabilityMonitor(
+        context = appContext,
+        ethernetManager = ethernetManager,
+        listenerProvider = { listener }
     )
 
     @Volatile
     private var listener: IBlissEthernetServiceListener? = null
 
+    fun startAvailabilityMonitoring() {
+        availabilityMonitor.start()
+    }
+
+    fun stopAvailabilityMonitoring() {
+        availabilityMonitor.stop()
+    }
+
     fun setListener(listener: IBlissEthernetServiceListener?) {
         this.listener = listener
+        if (listener != null) {
+            availabilityMonitor.snapshotToListener(listener)
+        }
     }
 
     fun getAvailableInterfaces(): Array<String> {

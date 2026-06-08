@@ -23,14 +23,21 @@ class BlissEthernetService : Service() {
     override fun onCreate() {
         super.onCreate()
         binder = BlissEthernetBinder(this)
+        binder.startAvailabilityMonitoring()
         BlissEthernetServiceRegistrar.register(SERVICE_NAME, binder)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (::binder.isInitialized) {
+            binder.startAvailabilityMonitoring()
+        }
         return START_STICKY
     }
 
     override fun onDestroy() {
+        if (::binder.isInitialized) {
+            binder.stopAvailabilityMonitoring()
+        }
         BlissEthernetServiceRegistrar.unregister(SERVICE_NAME)
         super.onDestroy()
     }

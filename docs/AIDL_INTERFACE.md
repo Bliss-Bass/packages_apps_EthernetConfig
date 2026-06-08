@@ -140,7 +140,7 @@ oneway interface IBlissEthernetServiceListener {
 |--------|-------------|
 | `getAvailableInterfaces()` | Returns names of detected Ethernet interfaces (e.g. `eth0`, `eth1`). |
 | `isAvailable(String iface)` | Whether the interface is available to the system Ethernet stack. |
-| `setListener(IBlissEthernetServiceListener listener)` | Registers a listener for availability changes (`null` to clear). |
+| `setListener(IBlissEthernetServiceListener listener)` | Registers a listener for availability changes (`null` to clear). Immediately receives a snapshot per interface; later updates fire on link changes. |
 | `setInterfaceUp(String iface)` | Brings the interface up (`ip link set … up` or `EthernetManager`). |
 | `setInterfaceDown(String iface)` | Brings the interface down. |
 | `getEthernetMacAddress(String ifname)` | MAC address from sysfs or `NetworkInterface`. |
@@ -297,7 +297,13 @@ adb shell service call blissethernet 12 s16 eth0 s16 192.168.1.1
 adb shell service list | grep blissethernet
 ```
 
-If the service is missing, reboot the device (or run `adb shell am startservice -n com.example.ethernetconfig/.aidl.BlissEthernetService`) so `BlissEthernetBootReceiver` / `BlissEthernetService` can register the binder.
+If the service is missing after install, reboot so `BlissEthernetBootReceiver` runs, or start it manually:
+
+```bash
+adb shell am startservice -n com.example.ethernetconfig/.aidl.BlissEthernetService
+```
+
+`BlissEthernetService` is not exported and has no manifest `android:permission`; only **AIDL method calls** are gated by `ACCESS_ETHERNET_MANAGER` / the package allowlist. Shell UID can use `service call blissethernet` without that permission.
 
 ---
 
@@ -309,7 +315,9 @@ If the service is missing, reboot the device (or run `adb shell am startservice 
 | `BlissEthernetBinder` | `IBlissEthernet.Stub` + authorization |
 | `BlissEthernetController` | Maps AIDL to `EthernetManagerWrapper` |
 | `BlissEthernetManager` | Client singleton (`getService("blissethernet")`) |
-| `BlissEthernetBootReceiver` | Starts `BlissEthernetService` on `BOOT_COMPLETED` |
+| `BlissEthernetBootReceiver` | Starts `BlissEthernetService` on `BOOT_COMPLETED` (when package is not stopped) |
+| `init/ethernet_config.rc` | ROM init hook: `start-bliss-ethernet` on `sys.boot_completed=1` |
+| `BlissEthernetAvailabilityMonitor` | Fires `onAvailabilityChanged` while service is running |
 
 Underlying configuration uses `EthernetManager` (reflection), root `app_process`, or `ip` commands depending on device capabilities—see [SETUP_GUIDE.md](../SETUP_GUIDE.md).
 
@@ -320,6 +328,7 @@ Underlying configuration uses `EthernetManager` (reflection), root `app_process`
 - **Package namespace:** `org.blissos.ethernet` (unchanged from Bliss Ethernet Manager).
 - **Service name:** `blissethernet` (unchanged).
 - **AIDL signatures:** Match the published Bliss Co-Labs interface.
-- **Listener:** `setListener` is implemented; proactive `onAvailabilityChanged` callbacks may be added in a future release.
+- **Listener:** `setListener` delivers `onAvailabilityChanged` via `BlissEthernetAvailabilityMonitor` while `BlissEthernetService` is running (link up/down per interface).
+- **Boot start:** ROM builds use `init/ethernet_config.rc`; Magisk installs use `magisk-module/service.sh`. Service starts at boot, not when Ethernet link is detected.
 
 For deployment and Magisk/system install steps, see [SETUP_GUIDE.md](../SETUP_GUIDE.md).

@@ -1,0 +1,4 @@
+# Start the Bliss-compatible blissethernet binder after boot completes.
+# See init/start-bliss-ethernet.sh (built as start-bliss-ethernet sh_binary).
+on property:sys.boot_completed=1
+    exec_background - system system -- /system_ext/bin/start-bliss-ethernet

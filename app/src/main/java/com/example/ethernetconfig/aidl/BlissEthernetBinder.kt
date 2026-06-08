@@ -26,6 +26,14 @@ class BlissEthernetBinder(
         controller.setListener(listener)
     }
 
+    fun startAvailabilityMonitoring() {
+        controller.startAvailabilityMonitoring()
+    }
+
+    fun stopAvailabilityMonitoring() {
+        controller.stopAvailabilityMonitoring()
+    }
+
     override fun setInterfaceUp(iface: String) {
         accessPolicy.enforceCaller()
         controller.setInterfaceUp(iface)

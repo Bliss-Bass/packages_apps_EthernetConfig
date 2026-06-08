@@ -26,22 +26,26 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.EthernetConfig">
 
+        <!-- exported=true required for BOOT_COMPLETED on targetSdk 31+ (implicit system broadcast).
+             android:permission limits delivery to holders of RECEIVE_BOOT_COMPLETED (i.e. system). -->
         <receiver
             android:name=".aidl.BlissEthernetBootReceiver"
             android:directBootAware="true"
             android:enabled="true"
-            android:exported="false">
+            android:exported="true"
+            android:permission="android.permission.RECEIVE_BOOT_COMPLETED">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
 
+        <!-- Not exported: clients use ServiceManager "blissethernet", not bindService Intent.
+             AIDL authorization is enforced in BlissEthernetBinder, not here. -->
         <service
             android:name=".aidl.BlissEthernetService"
             android:directBootAware="true"
-            android:exported="true"
-            android:permission="org.blissos.ethernet.permission.ACCESS_ETHERNET_MANAGER" />
+            android:exported="false" />
 
         <activity
             android:name=".ui.EthernetConfigActivity"

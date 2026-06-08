@@ -195,8 +195,10 @@ Invalid fields show inline errors; gateway outside the subnet shows a confirmati
          │
          ▼
 ┌─────────────────────────────────────────────────────────────┐
+│  init/ethernet_config.rc / Magisk service.sh  →  boot start │
 │  BlissEthernetBootReceiver  →  BlissEthernetService (boot)  │
 │  BlissEthernetService  →  ServiceManager "blissethernet"    │
+│  BlissEthernetAvailabilityMonitor  →  onAvailabilityChanged │
 │  BlissEthernetBinder   →  BlissEthernetController           │
 │  (authorized apps / adb service call)                       │
 └─────────────────────────────────────────────────────────────┘
@@ -214,7 +216,11 @@ Invalid fields show inline errors; gateway outside the subnet shows a confirmati
 | `EthernetConfigurator.kt` | Standalone entrypoint; calls `IEthernetManager` as root |
 | `NetworkMonitor.kt` | `ConnectivityManager` callbacks for status |
 | `ConfigStorage.kt` | `SharedPreferences` persistence |
+| `init/ethernet_config.rc` | ROM `sys.boot_completed` hook |
+| `init/start-bliss-ethernet.sh` | Enables package and starts AIDL service |
+| `magisk-module/service.sh` | Magisk late-start equivalent |
 | `BlissEthernetBootReceiver.kt` | Starts AIDL service on `BOOT_COMPLETED` |
+| `BlissEthernetAvailabilityMonitor.kt` | Per-interface `onAvailabilityChanged` |
 | `BlissEthernetService.kt` | Registers `blissethernet` binder |
 | `docs/AIDL_INTERFACE.md` | Full AIDL + ADB reference |
 
@@ -279,7 +285,28 @@ Android API drift on your build. Check `EthernetConfigurator.kt` and `EthernetMa
 
 ### `blissethernet` service missing
 
-- Reboot after install so `BlissEthernetBootReceiver` can start `BlissEthernetService` and register `blissethernet`.
+New system priv-apps start in Android’s **stopped** state (`stopped=true` in `pm dump`) until the user opens them once. While stopped, **`BOOT_COMPLETED` is not delivered** to `BlissEthernetBootReceiver`, so the binder never registers.
+
+**ROM builds** include `init/ethernet_config.rc`, which runs the `start-bliss-ethernet` binary on `sys.boot_completed=1` to enable the package and start the service. **Magisk** installs use `magisk-module/service.sh` for the same effect.
+
+**Manual start (eng/userdebug with `adb root`):**
+
+```bash
+adb root
+adb shell am start-service -n com.example.ethernetconfig/.aidl.BlissEthernetService
+adb shell service list | grep blissethernet
+```
+
+**AIDL smoke test:**
+
+```bash
+adb shell service call blissethernet 1          # getAvailableInterfaces
+adb shell service call blissethernet 2 s16 eth0 # isAvailable
+adb shell service call blissethernet 7 s16 eth0 # getIpAssignment (1=DHCP)
+```
+
+- Boot receiver must be `android:exported="true"` (targetSdk 31+ blocks `BOOT_COMPLETED` to non-exported receivers).
+- `BlissEthernetService` is intentionally `exported="false"`; AIDL auth is enforced on the binder, not via `am startservice` from shell (uid 2000).
 - ROM builds need **system UID** for `ServiceManager.addService`; debug installs may not register the binder.
 
 ### `SecurityException` from AIDL client
