@@ -321,7 +321,7 @@ class EthernetManagerWrapper(private val context: Context) {
             regex.findAll(output)
                 .map { it.groupValues[1] }
                 .filter { name ->
-                    val lower = name.toLowerCase()
+                    val lower = name.lowercase()
                     lower.startsWith("eth") || lower.startsWith("en") || lower.startsWith("usb")
                 }
                 .toList()
@@ -348,7 +348,7 @@ class EthernetManagerWrapper(private val context: Context) {
             regex.findAll(output)
                 .map { it.groupValues[1] }
                 .filter { name ->
-                    val lower = name.toLowerCase()
+                    val lower = name.lowercase()
                     lower.startsWith("eth") || lower.startsWith("en") || lower.startsWith("usb")
                 }
                 .toList()
@@ -366,7 +366,7 @@ class EthernetManagerWrapper(private val context: Context) {
                 netDir.listFiles()
                     ?.map { it.name }
                     ?.filter { name ->
-                        val lower = name.toLowerCase()
+                        val lower = name.lowercase()
                         lower.startsWith("eth") || lower.startsWith("en") || lower.startsWith("usb")
                     }
                     ?.filter { name ->
@@ -392,7 +392,7 @@ class EthernetManagerWrapper(private val context: Context) {
         return try {
             java.net.NetworkInterface.getNetworkInterfaces()?.toList()
                 ?.filter { iface ->
-                    val name = iface.name.toLowerCase()
+                    val name = iface.name.lowercase()
                     !iface.isLoopback && !iface.isVirtual &&
                     (name.startsWith("eth") || name.startsWith("en") || name.startsWith("usb"))
                 }
