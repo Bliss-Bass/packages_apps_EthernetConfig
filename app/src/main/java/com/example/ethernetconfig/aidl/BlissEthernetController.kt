@@ -4,8 +4,6 @@ import android.content.Context
 import com.example.ethernetconfig.model.ConfigMode
 import com.example.ethernetconfig.model.NetworkConfiguration
 import com.example.ethernetconfig.network.EthernetManagerWrapper
-import com.example.ethernetconfig.repository.EthernetConfigRepository
-import com.example.ethernetconfig.storage.ConfigStorage
 import com.example.ethernetconfig.util.OperationOutcome
 import org.blissos.ethernet.BlissEthernetAssignment
 import org.blissos.ethernet.IBlissEthernetServiceListener
@@ -16,12 +14,9 @@ import org.blissos.ethernet.IBlissEthernetServiceListener
 class BlissEthernetController(context: Context) {
 
     private val appContext = context.applicationContext
+    // This controller is created after LOCKED_BOOT_COMPLETED. Keep CE-backed UI storage
+    // out of this path; EthernetManager is the source of truth for the boot-time service.
     private val ethernetManager = EthernetManagerWrapper(appContext)
-    private val repository = EthernetConfigRepository(
-        ethernetManager = ethernetManager,
-        networkMonitor = com.example.ethernetconfig.network.NetworkMonitor(appContext),
-        configStorage = ConfigStorage(appContext)
-    )
 
     private val availabilityMonitor = BlissEthernetAvailabilityMonitor(
         context = appContext,
@@ -48,7 +43,7 @@ class BlissEthernetController(context: Context) {
     }
 
     fun getAvailableInterfaces(): Array<String> {
-        return repository.getAvailableInterfaces().toTypedArray()
+        return ethernetManager.getAvailableInterfaces().toTypedArray()
     }
 
     fun isAvailable(iface: String): Boolean {
