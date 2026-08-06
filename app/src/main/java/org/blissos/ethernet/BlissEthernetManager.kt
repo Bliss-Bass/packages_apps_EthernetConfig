@@ -8,8 +8,7 @@ import android.util.Log
  * Client API for the Bliss-compatible Ethernet configuration service.
  *
  * Connects to the system-registered binder `blissethernet`, matching the legacy
- * [Bliss Ethernet Manager](https://docs.blisscolabs.dev/applications/blissethernetmanager/#bliss-ethernet-manager-aidl-interface)
- * integration pattern (`BlissEthernetManager.getInstance(context)`).
+ * Bliss Ethernet Manager integration pattern (`BlissEthernetManager.getInstance(context)`).
  */
 class BlissEthernetManager private constructor(
     private val service: IBlissEthernet
@@ -43,6 +42,24 @@ class BlissEthernetManager private constructor(
     fun getDnses(iface: String): Array<String> = service.getDnses(iface)
 
     fun setDnses(iface: String, dnses: Array<String>) = service.setDnses(iface, dnses)
+
+    /**
+     * Start ethernet tethering.
+     *
+     * @param localIpv4 gateway as `ip/prefix`, or empty for default `192.168.10.1/24`
+     * @param clientIpv4 single DHCP client as `ip/prefix`, or empty for default `192.168.10.2/24`
+     */
+    fun startEthernetTethering(localIpv4: String?, clientIpv4: String?) {
+        service.startEthernetTethering(localIpv4 ?: "", clientIpv4 ?: "")
+    }
+
+    fun stopEthernetTethering() = service.stopEthernetTethering()
+
+    fun isEthernetTetheringActive(): Boolean = service.isEthernetTetheringActive()
+
+    fun getEthernetTetherLocalIpv4(): String = service.getEthernetTetherLocalIpv4()
+
+    fun getEthernetTetherClientIpv4(): String = service.getEthernetTetherClientIpv4()
 
     companion object {
         private const val TAG = "BlissEthernetManager"

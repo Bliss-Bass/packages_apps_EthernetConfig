@@ -19,4 +19,15 @@ interface IBlissEthernet {
     void setGateway(String iface, String gateway);
     String[] getDnses(String iface);
     void setDnses(String iface, in String[] dnses);
+
+    /**
+     * Start ethernet tethering with optional static IPv4 pair.
+     * Empty localIpv4/clientIpv4 use product defaults (192.168.10.1/24 + 192.168.10.2/24).
+     * Non-empty values must be ip/prefix strings in the same prefix.
+     */
+    void startEthernetTethering(String localIpv4, String clientIpv4);
+    void stopEthernetTethering();
+    boolean isEthernetTetheringActive();
+    String getEthernetTetherLocalIpv4();
+    String getEthernetTetherClientIpv4();
 }
