@@ -1,17 +1,35 @@
 # Bliss Ethernet AIDL client library
 
-Full API reference: **[docs/AIDL_INTERFACE.md](../docs/AIDL_INTERFACE.md)**
+Full API reference: **[docs/AIDL_INTERFACE.md](../docs/AIDL_INTERFACE.md)**  
+Product docs copy: **[Documentation/applications/EthernetConfig/](../../../../Documentation/applications/EthernetConfig/AIDL_INTERFACE.md)**
 
-Third-party apps can integrate with the Ethernet Config service using the same layout as
-[Bliss Ethernet Manager](https://docs.blisscolabs.dev/applications/blissethernetmanager/#bliss-ethernet-manager-aidl-interface):
+## JAR
 
-1. Copy the AIDL files from `app/src/main/aidl/org/blissos/ethernet/` into your project.
-2. Enable AIDL in your app module (`buildFeatures { aidl = true }`).
-3. Copy `BlissEthernetManager.kt` and `BlissEthernetAssignment.kt` from `app/src/main/java/org/blissos/ethernet/`.
-4. Declare `uses-permission` for `org.blissos.ethernet.permission.ACCESS_ETHERNET_MANAGER` and obtain the grant via platform signing, priv-app whitelist, or add your package to `bliss_ethernet_authorized_packages` in the server app.
+`bliss-ethernet-framework.jar` contains:
 
-Alternatively, after building this project, package the generated AIDL stubs into a JAR and use:
+- `org.blissos.ethernet.IBlissEthernet` / `IBlissEthernetServiceListener` (AIDL stubs)
+- `org.blissos.ethernet.BlissEthernetManager`
+- `org.blissos.ethernet.BlissEthernetAssignment` (canonical `0/1/2` + legacy helpers)
 
 ```gradle
 implementation fileTree(dir: 'system_libs/', include: ['*.jar'])
 ```
+
+Also available under `Documentation/applications/EthernetConfig/system_libs/`.
+
+## Alternative (AIDL sources)
+
+1. Copy AIDL from `app/src/main/aidl/org/blissos/ethernet/`.
+2. Enable `buildFeatures { aidl = true }`.
+3. Copy `BlissEthernetManager.kt` and `BlissEthernetAssignment.kt`.
+4. Declare `uses-permission` for `org.blissos.ethernet.permission.ACCESS_ETHERNET_MANAGER`.
+
+## Assignment enum migration
+
+| Meaning | Legacy JAR | Current |
+|---------|------------|---------|
+| UNASSIGNED | -1 | 0 |
+| DHCP | 0 | 1 |
+| STATIC | 1 | 2 |
+
+Use `BlissEthernetAssignment.fromLegacy(legacyValue)` when porting old clients.

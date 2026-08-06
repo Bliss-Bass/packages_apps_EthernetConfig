@@ -88,4 +88,29 @@ class BlissEthernetBinder(
         accessPolicy.enforceCaller()
         controller.setDnses(iface, dnses)
     }
+
+    override fun startEthernetTethering(localIpv4: String?, clientIpv4: String?) {
+        accessPolicy.enforceCaller()
+        controller.startEthernetTethering(localIpv4, clientIpv4)
+    }
+
+    override fun stopEthernetTethering() {
+        accessPolicy.enforceCaller()
+        controller.stopEthernetTethering()
+    }
+
+    override fun isEthernetTetheringActive(): Boolean {
+        accessPolicy.enforceCaller()
+        return controller.isEthernetTetheringActive()
+    }
+
+    override fun getEthernetTetherLocalIpv4(): String {
+        accessPolicy.enforceCaller()
+        return controller.getEthernetTetherLocalIpv4()
+    }
+
+    override fun getEthernetTetherClientIpv4(): String {
+        accessPolicy.enforceCaller()
+        return controller.getEthernetTetherClientIpv4()
+    }
 }
