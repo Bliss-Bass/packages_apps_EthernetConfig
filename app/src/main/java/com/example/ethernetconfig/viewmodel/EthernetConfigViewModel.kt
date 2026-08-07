@@ -7,6 +7,7 @@ import androidx.lifecycle.MediatorLiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.example.ethernetconfig.aidl.EthernetTetherAddresses
 import com.example.ethernetconfig.model.ConfigMode
 import com.example.ethernetconfig.model.ConfigResult
 import com.example.ethernetconfig.model.Field
@@ -48,6 +49,44 @@ class EthernetConfigViewModel(
 
     /** Currently selected Ethernet interface name */
     val selectedInterface: LiveData<String> get() = _selectedInterface
+
+    private val _interfaceEnabled = MutableLiveData(true)
+
+    /** Whether the selected interface is administratively up */
+    val interfaceEnabled: LiveData<Boolean> get() = _interfaceEnabled
+
+    private val _interfaceAvailable = MutableLiveData(false)
+
+    /** Whether the selected interface is available to the Ethernet stack */
+    val interfaceAvailable: LiveData<Boolean> get() = _interfaceAvailable
+
+    private val _interfaceMac = MutableLiveData("")
+
+    /** MAC address of the selected interface */
+    val interfaceMac: LiveData<String> get() = _interfaceMac
+
+    private val _interfaceActionResult = MutableLiveData<ConfigResult>()
+
+    /** Result of enable/disable interface actions */
+    val interfaceActionResult: LiveData<ConfigResult> get() = _interfaceActionResult
+
+    // ---- Ethernet Tethering ----
+
+    private val _tetherActive = MutableLiveData(false)
+
+    /** Whether ethernet tethering is currently active */
+    val tetherActive: LiveData<Boolean> get() = _tetherActive
+
+    /** Local (gateway) IPv4 CIDR for ethernet tethering */
+    val tetherLocalIpv4 = MutableLiveData(EthernetTetherAddresses.DEFAULT_LOCAL)
+
+    /** Client IPv4 CIDR for ethernet tethering */
+    val tetherClientIpv4 = MutableLiveData(EthernetTetherAddresses.DEFAULT_CLIENT)
+
+    private val _tetherResult = MutableLiveData<ConfigResult>()
+
+    /** Result of start/stop tethering actions */
+    val tetherResult: LiveData<ConfigResult> get() = _tetherResult
 
     // ---- Network Status ----
 
@@ -100,6 +139,7 @@ class EthernetConfigViewModel(
 
         // Load available Ethernet interfaces
         refreshInterfaces()
+        refreshTetherStatus()
 
         // Listen for network status changes: refresh interface list, auto-select connected interface
         _isFormValid.addSource(networkStatus) { status ->
@@ -112,6 +152,8 @@ class EthernetConfigViewModel(
             }
 
             updateFormValidity()
+            refreshInterfaceDetails()
+            refreshTetherStatus()
         }
 
         // Listen for form field changes to update form validity in real-time
@@ -199,6 +241,92 @@ class EthernetConfigViewModel(
      */
     fun selectInterface(interfaceName: String) {
         _selectedInterface.value = interfaceName
+        refreshInterfaceDetails()
+    }
+
+    /**
+     * Bring the selected interface administratively up or down.
+     */
+    fun setInterfaceEnabled(enabled: Boolean) {
+        val iface = _selectedInterface.value ?: return
+        _interfaceActionResult.value = ConfigResult.Loading
+        val result = repository.setInterfaceEnabled(iface, enabled)
+        if (result is OperationOutcome.Success) {
+            _interfaceEnabled.value = enabled
+            _interfaceActionResult.value = ConfigResult.Success
+            refreshInterfaceDetails()
+            refreshInterfaces()
+        } else if (result is OperationOutcome.Failure) {
+            val reason = result.throwable.message ?: "Unknown error"
+            _interfaceActionResult.value = ConfigResult.Failure(reason)
+            // Re-sync switch to actual link state
+            refreshInterfaceDetails()
+        }
+    }
+
+    /**
+     * Refresh availability, admin-up state, and MAC for the selected interface.
+     */
+    fun refreshInterfaceDetails() {
+        val iface = _selectedInterface.value ?: return
+        _interfaceAvailable.value = repository.isInterfaceAvailable(iface)
+        _interfaceEnabled.value = repository.isInterfaceUp(iface)
+        _interfaceMac.value = repository.getEthernetMacAddress(iface)
+    }
+
+    /**
+     * Refresh ethernet tethering active flag and address fields.
+     *
+     * @param forceAddresses when true, overwrite local/client fields from the service
+     *   (used after start/stop). Otherwise only fill blank fields so user edits are kept.
+     */
+    fun refreshTetherStatus(forceAddresses: Boolean = false) {
+        _tetherActive.value = repository.isEthernetTetheringActive()
+        val local = repository.getEthernetTetherLocalIpv4()
+        val client = repository.getEthernetTetherClientIpv4()
+        if (forceAddresses || tetherLocalIpv4.value.isNullOrBlank()) {
+            tetherLocalIpv4.value = local
+        }
+        if (forceAddresses || tetherClientIpv4.value.isNullOrBlank()) {
+            tetherClientIpv4.value = client
+        }
+    }
+
+    /**
+     * Start ethernet tethering with the configured local/client CIDRs.
+     * Empty fields resolve to product defaults via the AIDL service.
+     */
+    fun startEthernetTethering() {
+        _tetherResult.value = ConfigResult.Loading
+        val local = tetherLocalIpv4.value?.trim().orEmpty()
+        val client = tetherClientIpv4.value?.trim().orEmpty()
+        val result = repository.startEthernetTethering(local, client)
+        if (result is OperationOutcome.Success) {
+            _tetherActive.value = true
+            _tetherResult.value = ConfigResult.Success
+            refreshTetherStatus(forceAddresses = true)
+        } else if (result is OperationOutcome.Failure) {
+            val reason = result.throwable.message ?: "Unknown error"
+            _tetherResult.value = ConfigResult.Failure(reason)
+            refreshTetherStatus()
+        }
+    }
+
+    /**
+     * Stop ethernet tethering.
+     */
+    fun stopEthernetTethering() {
+        _tetherResult.value = ConfigResult.Loading
+        val result = repository.stopEthernetTethering()
+        if (result is OperationOutcome.Success) {
+            _tetherActive.value = false
+            _tetherResult.value = ConfigResult.Success
+            refreshTetherStatus(forceAddresses = true)
+        } else if (result is OperationOutcome.Failure) {
+            val reason = result.throwable.message ?: "Unknown error"
+            _tetherResult.value = ConfigResult.Failure(reason)
+            refreshTetherStatus()
+        }
     }
 
     /**
@@ -213,6 +341,8 @@ class EthernetConfigViewModel(
         if (interfaces.isNotEmpty() && (current == null || current !in interfaces)) {
             _selectedInterface.value = interfaces[0]
         }
+
+        refreshInterfaceDetails()
 
         // If the system NetworkMonitor didn't detect a connection (no DHCP),
         // complement with interface status read via root

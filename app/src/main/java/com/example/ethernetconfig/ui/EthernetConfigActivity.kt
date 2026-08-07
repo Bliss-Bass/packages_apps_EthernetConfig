@@ -28,6 +28,7 @@ import com.example.ethernetconfig.storage.ConfigStorage
 import com.example.ethernetconfig.viewmodel.EthernetConfigViewModel
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.textfield.TextInputEditText
@@ -37,7 +38,8 @@ import com.google.android.material.textfield.TextInputLayout
  * Main Ethernet configuration activity.
  *
  * Responsible for UI display and user interaction, managing state via ViewModel.
- * Includes network mode switching, static IP configuration form, network status display panel, and configuration application functionality.
+ * Includes network mode switching, static IP configuration form, interface enable/disable,
+ * ethernet tethering, network status display, and configuration application.
  */
 class EthernetConfigActivity : AppCompatActivity() {
 
@@ -52,6 +54,9 @@ class EthernetConfigActivity : AppCompatActivity() {
     // Interface selection
     private lateinit var actvInterfaceName: AutoCompleteTextView
     private lateinit var btnRefreshInterfaces: MaterialButton
+    private lateinit var switchInterfaceEnabled: MaterialSwitch
+    private lateinit var tvInterfaceAvailable: TextView
+    private lateinit var tvInterfaceMac: TextView
 
     // Static config form
     private lateinit var cardStaticConfig: MaterialCardView
@@ -70,6 +75,14 @@ class EthernetConfigActivity : AppCompatActivity() {
     private lateinit var btnApplyConfig: MaterialButton
     private lateinit var progressIndicator: LinearProgressIndicator
 
+    // Ethernet tethering
+    private lateinit var switchTetherEnabled: MaterialSwitch
+    private lateinit var tvTetherStatus: TextView
+    private lateinit var tilTetherLocalIpv4: TextInputLayout
+    private lateinit var tilTetherClientIpv4: TextInputLayout
+    private lateinit var etTetherLocalIpv4: TextInputEditText
+    private lateinit var etTetherClientIpv4: TextInputEditText
+
     // Network status panel
     private lateinit var viewConnectionIndicator: View
     private lateinit var tvConnectionStatus: TextView
@@ -82,9 +95,12 @@ class EthernetConfigActivity : AppCompatActivity() {
     /** Flag to suppress TextWatcher callbacks during programmatic updates. */
     private var suppressTextWatchers = false
 
+    /** Flag to suppress switch listeners during programmatic updates. */
+    private var suppressSwitchCallbacks = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
+
         // Handle window decoration for freeform windows
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false)
@@ -96,15 +112,22 @@ class EthernetConfigActivity : AppCompatActivity() {
         val ethernetManager = EthernetManagerWrapper(applicationContext)
         networkMonitor = NetworkMonitor(applicationContext)
         val configStorage = ConfigStorage(applicationContext)
-        val repository = EthernetConfigRepository(ethernetManager, networkMonitor, configStorage)
+        val repository = EthernetConfigRepository(
+            applicationContext,
+            ethernetManager,
+            networkMonitor,
+            configStorage
+        )
         val factory = EthernetConfigViewModel.Factory(application, repository)
         viewModel = ViewModelProvider(this, factory)[EthernetConfigViewModel::class.java]
 
         bindViews()
         setupInterfaceSelector()
+        setupInterfaceEnableSwitch()
         setupModeSwitch()
         setupFormInputListeners()
         setupApplyButton()
+        setupTetheringControls()
         observeViewModel()
     }
 
@@ -123,6 +146,9 @@ class EthernetConfigActivity : AppCompatActivity() {
 
         actvInterfaceName = findViewById(R.id.actvInterfaceName)!!
         btnRefreshInterfaces = findViewById(R.id.btnRefreshInterfaces)!!
+        switchInterfaceEnabled = findViewById(R.id.switchInterfaceEnabled)!!
+        tvInterfaceAvailable = findViewById(R.id.tvInterfaceAvailable)!!
+        tvInterfaceMac = findViewById(R.id.tvInterfaceMac)!!
 
         cardStaticConfig = findViewById(R.id.cardStaticConfig)!!
         tilIpAddress = findViewById(R.id.tilIpAddress)!!
@@ -139,6 +165,13 @@ class EthernetConfigActivity : AppCompatActivity() {
         btnApplyConfig = findViewById(R.id.btnApplyConfig)!!
         progressIndicator = findViewById(R.id.progressIndicator)!!
 
+        switchTetherEnabled = findViewById(R.id.switchTetherEnabled)!!
+        tvTetherStatus = findViewById(R.id.tvTetherStatus)!!
+        tilTetherLocalIpv4 = findViewById(R.id.tilTetherLocalIpv4)!!
+        tilTetherClientIpv4 = findViewById(R.id.tilTetherClientIpv4)!!
+        etTetherLocalIpv4 = findViewById(R.id.etTetherLocalIpv4)!!
+        etTetherClientIpv4 = findViewById(R.id.etTetherClientIpv4)!!
+
         viewConnectionIndicator = findViewById(R.id.viewConnectionIndicator)!!
         tvConnectionStatus = findViewById(R.id.tvConnectionStatus)!!
         tvCurrentMode = findViewById(R.id.tvCurrentMode)!!
@@ -153,6 +186,7 @@ class EthernetConfigActivity : AppCompatActivity() {
     private fun setupInterfaceSelector() {
         btnRefreshInterfaces.setOnClickListener {
             viewModel.refreshInterfaces()
+            viewModel.refreshTetherStatus()
         }
 
         // Update ViewModel after manual user input or selection
@@ -180,6 +214,13 @@ class EthernetConfigActivity : AppCompatActivity() {
                     actvInterfaceName.setText(selected, false)
                 }
             }
+        }
+    }
+
+    private fun setupInterfaceEnableSwitch() {
+        switchInterfaceEnabled.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressSwitchCallbacks) return@setOnCheckedChangeListener
+            viewModel.setInterfaceEnabled(isChecked)
         }
     }
 
@@ -246,6 +287,40 @@ class EthernetConfigActivity : AppCompatActivity() {
         }
     }
 
+    // ---- Ethernet tethering ----
+
+    private fun setupTetheringControls() {
+        switchTetherEnabled.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressSwitchCallbacks) return@setOnCheckedChangeListener
+            if (isChecked) {
+                showTetherConfirmDialog()
+            } else {
+                viewModel.stopEthernetTethering()
+            }
+        }
+
+        etTetherLocalIpv4.addTextChangedListener(simpleWatcher { value ->
+            if (!suppressTextWatchers) {
+                viewModel.tetherLocalIpv4.value = value
+            }
+        })
+        etTetherClientIpv4.addTextChangedListener(simpleWatcher { value ->
+            if (!suppressTextWatchers) {
+                viewModel.tetherClientIpv4.value = value
+            }
+        })
+    }
+
+    private fun simpleWatcher(onChanged: (String) -> Unit): TextWatcher {
+        return object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                onChanged(s?.toString() ?: "")
+            }
+        }
+    }
+
     // ---- Observe ViewModel ----
 
     private fun observeViewModel() {
@@ -298,6 +373,94 @@ class EthernetConfigActivity : AppCompatActivity() {
                     showErrorDialog(result.reason)
                 }
                 null -> { /* no-op */ }
+            }
+        }
+
+        viewModel.interfaceEnabled.observe(this) { enabled ->
+            if (switchInterfaceEnabled.isChecked != enabled) {
+                suppressSwitchCallbacks = true
+                switchInterfaceEnabled.isChecked = enabled == true
+                suppressSwitchCallbacks = false
+            }
+        }
+
+        viewModel.interfaceAvailable.observe(this) { available ->
+            val value = if (available == true) {
+                getString(R.string.value_yes)
+            } else {
+                getString(R.string.value_no)
+            }
+            tvInterfaceAvailable.text = getString(R.string.format_interface_available, value)
+        }
+
+        viewModel.interfaceMac.observe(this) { mac ->
+            val display = mac?.takeIf { it.isNotBlank() } ?: getString(R.string.value_not_available)
+            tvInterfaceMac.text = getString(R.string.format_interface_mac, display)
+        }
+
+        viewModel.interfaceActionResult.observe(this) { result ->
+            when (result) {
+                is ConfigResult.Success -> {
+                    val enabled = viewModel.interfaceEnabled.value == true
+                    Toast.makeText(
+                        this,
+                        if (enabled) R.string.msg_interface_enabled else R.string.msg_interface_disabled,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                is ConfigResult.Failure -> showErrorDialog(result.reason)
+                else -> { /* Loading / null */ }
+            }
+        }
+
+        viewModel.tetherActive.observe(this) { active ->
+            val isActive = active == true
+            if (switchTetherEnabled.isChecked != isActive) {
+                suppressSwitchCallbacks = true
+                switchTetherEnabled.isChecked = isActive
+                suppressSwitchCallbacks = false
+            }
+            tvTetherStatus.text = getString(
+                if (isActive) R.string.tether_status_active else R.string.tether_status_inactive
+            )
+            etTetherLocalIpv4.isEnabled = !isActive
+            etTetherClientIpv4.isEnabled = !isActive
+        }
+
+        viewModel.tetherLocalIpv4.observe(this) { value ->
+            if (etTetherLocalIpv4.text?.toString() != value) {
+                suppressTextWatchers = true
+                etTetherLocalIpv4.setText(value ?: "")
+                suppressTextWatchers = false
+            }
+        }
+
+        viewModel.tetherClientIpv4.observe(this) { value ->
+            if (etTetherClientIpv4.text?.toString() != value) {
+                suppressTextWatchers = true
+                etTetherClientIpv4.setText(value ?: "")
+                suppressTextWatchers = false
+            }
+        }
+
+        viewModel.tetherResult.observe(this) { result ->
+            when (result) {
+                is ConfigResult.Success -> {
+                    val active = viewModel.tetherActive.value == true
+                    Toast.makeText(
+                        this,
+                        if (active) R.string.msg_tether_started else R.string.msg_tether_stopped,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                is ConfigResult.Failure -> {
+                    // Revert switch to actual state on failure
+                    suppressSwitchCallbacks = true
+                    switchTetherEnabled.isChecked = viewModel.tetherActive.value == true
+                    suppressSwitchCallbacks = false
+                    showErrorDialog(result.reason)
+                }
+                else -> { /* Loading / null */ }
             }
         }
 
@@ -420,6 +583,26 @@ class EthernetConfigActivity : AppCompatActivity() {
                 viewModel.applyConfiguration()
             }
             .setNegativeButton(R.string.dialog_btn_cancel, null)
+            .show()
+    }
+
+    private fun showTetherConfirmDialog() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.dialog_tether_title)
+            .setMessage(R.string.dialog_tether_message)
+            .setPositiveButton(R.string.dialog_btn_continue) { _, _ ->
+                viewModel.startEthernetTethering()
+            }
+            .setNegativeButton(R.string.dialog_btn_cancel) { _, _ ->
+                suppressSwitchCallbacks = true
+                switchTetherEnabled.isChecked = false
+                suppressSwitchCallbacks = false
+            }
+            .setOnCancelListener {
+                suppressSwitchCallbacks = true
+                switchTetherEnabled.isChecked = false
+                suppressSwitchCallbacks = false
+            }
             .show()
     }
 }

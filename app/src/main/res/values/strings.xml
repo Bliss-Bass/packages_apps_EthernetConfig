@@ -7,6 +7,28 @@
     <string name="hint_interface_name">Interface name (e.g. eth0)</string>
     <string name="btn_refresh">Refresh</string>
     <string name="no_interface_found">No ethernet interface found</string>
+    <string name="label_interface_enabled">Interface enabled</string>
+    <string name="label_interface_available">Available: --</string>
+    <string name="label_interface_mac">MAC: --</string>
+    <string name="format_interface_available">Available: %1$s</string>
+    <string name="format_interface_mac">MAC: %1$s</string>
+    <string name="value_yes">Yes</string>
+    <string name="value_no">No</string>
+    <string name="msg_interface_enabled">Interface enabled</string>
+    <string name="msg_interface_disabled">Interface disabled</string>
+
+    <!-- Ethernet tethering -->
+    <string name="label_ethernet_tethering">Ethernet Tethering</string>
+    <string name="label_tether_enabled">Force ethernet tethering</string>
+    <string name="tether_warning">Warning: enabling tethering on the ADB ethernet link will drop that connection until tethering is stopped.</string>
+    <string name="hint_tether_local">Local gateway (e.g. 192.168.10.1/24)</string>
+    <string name="hint_tether_client">Client address (e.g. 192.168.10.2/24)</string>
+    <string name="tether_status_active">Tethering: active</string>
+    <string name="tether_status_inactive">Tethering: inactive</string>
+    <string name="msg_tether_started">Ethernet tethering started</string>
+    <string name="msg_tether_stopped">Ethernet tethering stopped</string>
+    <string name="dialog_tether_title">Start Ethernet Tethering?</string>
+    <string name="dialog_tether_message">This replaces normal ethernet IP config on the tethered interface and may disconnect ADB over ethernet. Continue?</string>
 
     <!-- Mode switch -->
     <string name="label_network_mode">Network Mode</string>

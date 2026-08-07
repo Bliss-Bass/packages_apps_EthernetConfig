@@ -104,6 +104,35 @@ class EthernetManagerWrapper(private val context: Context) {
         setInterfaceLinkState(iface, up = false)
     }
 
+    /**
+     * Whether the interface is administratively up (IFF_UP), independent of carrier.
+     * Reads `/sys/class/net/<iface>/flags` when possible.
+     */
+    fun isInterfaceUp(iface: String): Boolean {
+        try {
+            val flagsFile = java.io.File("/sys/class/net/$iface/flags")
+            if (flagsFile.canRead()) {
+                val flagsText = flagsFile.readText().trim()
+                val flags = flagsText.removePrefix("0x").toLongOrNull(16)
+                    ?: flagsText.toLongOrNull()
+                if (flags != null) {
+                    // IFF_UP = 0x1
+                    return (flags and 0x1L) != 0L
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read flags for $iface", e)
+        }
+
+        return try {
+            val networkInterface = java.net.NetworkInterface.getByName(iface)
+            networkInterface != null && networkInterface.isUp
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read isUp via NetworkInterface for $iface", e)
+            false
+        }
+    }
+
     fun getEthernetMacAddress(ifname: String): String {
         try {
             val addressFile = java.io.File("/sys/class/net/$ifname/address")

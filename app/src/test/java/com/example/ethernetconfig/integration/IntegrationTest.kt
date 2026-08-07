@@ -73,7 +73,12 @@ class IntegrationTest : FunSpec({
         // Ensure getAvailableInterfaces is stubbed for ViewModel init
         every { ethernetManager.getAvailableInterfaces() } returns listOf("eth0")
 
-        val repository = EthernetConfigRepository(ethernetManager, networkMonitor, configStorage)
+        val repository = EthernetConfigRepository(
+            application,
+            ethernetManager,
+            networkMonitor,
+            configStorage
+        )
         val viewModel = EthernetConfigViewModel(application, repository)
 
         // Observe LiveData to activate them
