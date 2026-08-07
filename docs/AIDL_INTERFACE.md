@@ -15,6 +15,8 @@ Client JAR: **[system_libs/bliss-ethernet-framework.jar](../system_libs/)** — 
 - For third-party apps: caller must be **authorized** (see [Authorization](#authorization)).
 - Ethernet tethering requires `TETHER_PRIVILEGED` on the server (granted via priv-app whitelist).
 
+The **Ethernet Config** app UI exposes the same controls: interface enable/disable (up/down), MAC/availability, DHCP/static apply, and ethernet tethering start/stop with local/client CIDR fields. Tethering in the UI calls this binder via `BlissEthernetManager`.
+
 ---
 
 ## IP assignment modes

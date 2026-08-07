@@ -76,7 +76,12 @@ class ConfigRollbackPropertyTest : FunSpec({
             // setConfiguration succeeds for rollback (restoring initial config)
             every { ethernetManager.setConfiguration(initialConfig) } returns Result.success(Unit)
 
-            val repository = EthernetConfigRepository(ethernetManager, networkMonitor, configStorage)
+            val repository = EthernetConfigRepository(
+                mockk(relaxed = true),
+                ethernetManager,
+                networkMonitor,
+                configStorage
+            )
 
             // Act
             val result = repository.applyConfiguration(newConfig)
@@ -100,7 +105,12 @@ class ConfigRollbackPropertyTest : FunSpec({
                 Result.failure(RuntimeException("Configuration apply failed"))
             every { ethernetManager.setConfiguration(initialConfig) } returns Result.success(Unit)
 
-            val repository = EthernetConfigRepository(ethernetManager, networkMonitor, configStorage)
+            val repository = EthernetConfigRepository(
+                mockk(relaxed = true),
+                ethernetManager,
+                networkMonitor,
+                configStorage
+            )
 
             repository.applyConfiguration(newConfig)
 
@@ -124,7 +134,12 @@ class ConfigRollbackPropertyTest : FunSpec({
             // DHCP fallback succeeds
             every { ethernetManager.setDhcpMode() } returns Result.success(Unit)
 
-            val repository = EthernetConfigRepository(ethernetManager, networkMonitor, configStorage)
+            val repository = EthernetConfigRepository(
+                mockk(relaxed = true),
+                ethernetManager,
+                networkMonitor,
+                configStorage
+            )
 
             val result = repository.applyConfiguration(newConfig)
 

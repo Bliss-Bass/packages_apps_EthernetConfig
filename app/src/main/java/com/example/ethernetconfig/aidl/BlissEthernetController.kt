@@ -28,6 +28,7 @@ class BlissEthernetController(context: Context) {
     private val appContext = context.applicationContext
     private val ethernetManager = EthernetManagerWrapper(appContext)
     private val repository = EthernetConfigRepository(
+        context = appContext,
         ethernetManager = ethernetManager,
         networkMonitor = com.example.ethernetconfig.network.NetworkMonitor(appContext),
         configStorage = ConfigStorage(appContext)
